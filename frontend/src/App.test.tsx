@@ -104,4 +104,38 @@ describe('App Markdown export', () => {
     expect(screen.queryByRole('button', { name: 'Copied' })).toBeNull()
     expect((screen.getByRole('button', { name: 'Download .md' }) as HTMLButtonElement).disabled).toBe(false)
   })
+
+  it('loads Sample draft without calling API and exports edited sample draft', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try sample' }))
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(screen.getByText('Sample draft')).toBeTruthy()
+    expect(screen.queryByText('AI-generated draft')).toBeNull()
+
+    const titleInput = screen.getByLabelText('Title') as HTMLInputElement
+    fireEvent.change(titleInput, { target: { value: 'Edited Sample Title' } })
+
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Markdown' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
+    })
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText.mock.calls[0][0]).toContain('# Edited Sample Title')
+  })
+
+  it('labels live API drafts as AI-generated draft', async () => {
+    await generateDraftInUi()
+    expect(screen.getByText('AI-generated draft')).toBeTruthy()
+    expect(screen.queryByText('Sample draft')).toBeNull()
+  })
 })
