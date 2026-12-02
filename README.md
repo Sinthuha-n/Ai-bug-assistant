@@ -116,6 +116,21 @@ Supported stacks: **React / TypeScript** and **Spring Boot (Java / Kotlin + SQL)
 - **SQL Tables:** Case-insensitive `CREATE TABLE` declarations in `.sql` files.
 - **Test Files:** Non-generated files matching `*.test.*`, `*.spec.*`, `*Test.java`, `*Tests.java`, `*IT.java`, or located under `__tests__/` or `src/test/`.
 
+### Complexity Scoring Rubric (`v1.0.0`)
+
+Estimates implementation complexity (0–100) from measured metrics at the inspected `commitSha`. It does **not** grade code quality or security, and test file counts are reported separately.
+
+| Category | Weight | Inputs | Thresholds (`0–100`) |
+| --- | --- | --- | --- |
+| **Codebase Size** | `25%` | `source_files` + `nonblank_source_lines` (averaged) | Files: `0`→0, `1–10`→25, `11–30`→50, `31–75`→75, `76+`→100; Lines: `0`→0, `1–500`→25, `501–2000`→50, `2001–5000`→75, `5001+`→100 |
+| **Architecture Signals** | `20%` | `modules` | `0–1`→15, `2–3`→40, `4–6`→65, `7–12`→85, `13+`→100 |
+| **Dependencies** | `20%` | `runtime_dependencies` | `0`→0, `1–5`→25, `6–15`→50, `16–30`→75, `31+`→100 |
+| **API Surface** | `20%` | `spring_routes` | `0`→0, `1–5`→30, `6–15`→60, `16–30`→85, `31+`→100 |
+| **Database Structure** | `15%` | `sql_tables` | `0`→0, `1–2`→35, `3–6`→65, `7–12`→85, `13+`→100 |
+
+- **Partial & Unavailable Metrics:** A measured `0` scores `0` and counts toward coverage. `PARTIAL` or `NOT_MEASURED` categories are excluded from the weighted average. If measured coverage is `< 100%` (and `>= 40%`), the score is marked **Provisional** with its coverage percentage. If measured coverage is `< 40%`, the overall score and difficulty band are left unavailable (`UNAVAILABLE`).
+- **Difficulty Bands:** `0–29` **Beginner**, `30–54` **Intermediate**, `55–79` **Advanced**, `80–100` **Expert**.
+
 ### Importing Issues
 
 Send a JSON payload with `projectId`, `issueId`, `title`, `description`, and optional `url`. Repeated imports update existing rows instead of creating duplicates:

@@ -30,6 +30,7 @@ class GitHubRepositoryInspectServiceTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final RepositoryMetricsAnalyzer metricsAnalyzer = new RepositoryMetricsAnalyzer(objectMapper);
+    private final ComplexityScoringService scoringService = new ComplexityScoringService();
 
     @Test
     void inspectRepository_measuresKnownCountsAtExactCommitAndExcludesGeneratedPaths() {
@@ -37,7 +38,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService);
 
         String commitSha = "abc1234567890def";
 
@@ -145,7 +146,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService);
 
         server.expect(requestTo("https://api.github.com/repos/octocat/partial"))
                 .andRespond(withSuccess("{\"full_name\":\"octocat/partial\",\"default_branch\":\"main\"}", MediaType.APPLICATION_JSON));
@@ -186,7 +187,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService);
 
         List<String> invalidUrls = List.of(
                 "https://gitlab.com/owner/repo",
@@ -212,7 +213,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService);
 
         server.expect(requestTo("https://api.github.com/repos/octocat/missing"))
                 .andRespond(withResourceNotFound());
@@ -230,7 +231,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService);
 
         HttpHeaders rateLimitHeaders = new HttpHeaders();
         rateLimitHeaders.set("X-RateLimit-Remaining", "0");
@@ -250,7 +251,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService);
 
         server.expect(requestTo("https://api.github.com/repos/octocat/huge"))
                 .andRespond(withSuccess("{\"full_name\":\"octocat/huge\",\"default_branch\":\"main\"}", MediaType.APPLICATION_JSON));

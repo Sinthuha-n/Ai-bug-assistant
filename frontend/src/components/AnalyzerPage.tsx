@@ -34,43 +34,88 @@ export function AnalyzerPage({ inspectedRepo, onShowSample }: AnalyzerPageProps)
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     SAMPLE_ANALYSIS.categories[0].id,
   )
+  const [selectedLiveCategoryId, setSelectedLiveCategoryId] = useState('codebase_size')
 
   if (inspectedRepo) {
+    const complexity = inspectedRepo.complexity ?? null
+    const liveCategories = complexity?.categories ?? []
+    const selectedLiveCategory =
+      liveCategories.find((cat) => cat.id === selectedLiveCategoryId) ??
+      liveCategories[0] ??
+      null
+
     return (
       <div className="layout">
         <section className="card" aria-label="Live repository snapshot">
           <div className="draft-header">
             <div>
-              <h1>Repository Snapshot</h1>
-              <p className="subtitle repo-name">{inspectedRepo.repository}</p>
+              <h1>Estimated implementation complexity</h1>
+              <p className="subtitle repo-name">
+                {inspectedRepo.repository} · Branch <code>{inspectedRepo.defaultBranch}</code> · Commit{' '}
+                <code title={inspectedRepo.commitSha}>{inspectedRepo.shortSha}</code>
+              </p>
             </div>
             <span className="badge">Live snapshot</span>
           </div>
 
-          <div className="snapshot-meta">
-            <div className="meta-chip">
-              <span className="preview-label">Default Branch</span>
-              <p className="meta-value"><code>{inspectedRepo.defaultBranch}</code></p>
-            </div>
-            <div className="meta-chip">
-              <span className="preview-label">Commit SHA</span>
-              <p className="meta-value" title={inspectedRepo.commitSha}>
-                <code>{inspectedRepo.shortSha}</code>
-              </p>
-            </div>
-            <div className="meta-chip">
-              <span className="preview-label">Files Listed</span>
-              <p className="meta-value">{inspectedRepo.totalFilesReturned}</p>
-            </div>
-            <div className="meta-chip">
-              <span className="preview-label">Complexity Score</span>
-              <p className="meta-value">Not measured</p>
-            </div>
-          </div>
+          {complexity ? (
+            <div className="analyzer-overview">
+              <div className="score-box">
+                <span className="preview-label">Overall Score</span>
+                <p className="score-value">
+                  {complexity.overallScore !== null ? (
+                    <>
+                      {complexity.overallScore}
+                      <span className="score-max"> / 100</span>
+                    </>
+                  ) : (
+                    <span className="score-max">Not measured</span>
+                  )}
+                </p>
+                <div className="stack-pills">
+                  {complexity.difficultyBand && (
+                    <span className="badge">{complexity.difficultyBand}</span>
+                  )}
+                  {complexity.provisional && (
+                    <span className="badge badge-partial">
+                      Provisional ({complexity.measuredWeightCoverage}% coverage)
+                    </span>
+                  )}
+                </div>
+              </div>
 
-          <p className="demo-note snapshot-note">
-            Complexity scoring for real repositories is coming in the next milestone. Only repository metadata and non-generated file paths are shown here.
-          </p>
+              <div className="stack-box">
+                <span className="preview-label">
+                  Rubric {complexity.scoringVersion}
+                </span>
+                <p className="subtitle">{complexity.summary}</p>
+                <p className="demo-note snapshot-note">
+                  Files listed: <strong>{inspectedRepo.totalFilesReturned}</strong>. Estimates implementation complexity only; does not grade code quality or security.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="snapshot-meta">
+              <div className="meta-chip">
+                <span className="preview-label">Default Branch</span>
+                <p className="meta-value"><code>{inspectedRepo.defaultBranch}</code></p>
+              </div>
+              <div className="meta-chip">
+                <span className="preview-label">Commit SHA</span>
+                <p className="meta-value" title={inspectedRepo.commitSha}>
+                  <code>{inspectedRepo.shortSha}</code>
+                </p>
+              </div>
+              <div className="meta-chip">
+                <span className="preview-label">Files Listed</span>
+                <p className="meta-value">{inspectedRepo.totalFilesReturned}</p>
+              </div>
+              <div className="meta-chip">
+                <span className="preview-label">Complexity Score</span>
+                <p className="meta-value">Not measured</p>
+              </div>
+            </div>
+          )}
 
           {inspectedRepo.truncated && (
             <div className="warning-banner" role="status">
@@ -91,6 +136,106 @@ export function AnalyzerPage({ inspectedRepo, onShowSample }: AnalyzerPageProps)
             </div>
           )}
         </section>
+
+        {complexity && liveCategories.length > 0 && selectedLiveCategory && (
+          <div className="analyzer-grid">
+            <section className="card" aria-label="Complexity categories">
+              <h2 className="section-heading">Complexity Categories</h2>
+              <div className="category-list" role="list">
+                {liveCategories.map((category) => {
+                  const isSelected = category.id === selectedLiveCategory.id
+                  const isMeasured = category.status === 'MEASURED' && category.score !== null
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      className={`category-item ${isSelected ? 'category-item-selected' : ''}`}
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedLiveCategoryId(category.id)}
+                    >
+                      <div className="category-row">
+                        <span className="category-name">
+                          {category.name} ({category.weight}%)
+                        </span>
+                        <span className="category-score">
+                          {isMeasured ? `${category.score} / 100` : 'Not measured'}
+                        </span>
+                      </div>
+                      <div className="bar-track" aria-hidden="true">
+                        <div
+                          className={`bar-fill ${!isMeasured ? 'bar-fill-muted' : ''}`}
+                          style={{ width: isMeasured ? `${category.score}%` : '0%' }}
+                        />
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+
+            <section className="card" aria-label="Category scoring details">
+              <div className="draft-header">
+                <h2>{selectedLiveCategory.name}</h2>
+                <span className="badge">
+                  {selectedLiveCategory.status === 'MEASURED' && selectedLiveCategory.score !== null
+                    ? `${selectedLiveCategory.score} / 100`
+                    : 'Not measured'}
+                </span>
+              </div>
+
+              <p className="subtitle">{selectedLiveCategory.explanation}</p>
+
+              <div className="evidence-list">
+                <div className="evidence-group">
+                  <div className="evidence-header">
+                    <strong>Measured Inputs</strong>
+                    <span className="evidence-count">Weight {selectedLiveCategory.weight}%</span>
+                  </div>
+                  <ul className="evidence-paths">
+                    {Object.entries(selectedLiveCategory.inputs).map(([key, val]) => (
+                      <li key={key}>
+                        <code>{key}</code>: {String(val)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {selectedLiveCategory.evidencePaths.length > 0 && (
+                  <div className="evidence-group">
+                    <div className="evidence-header">
+                      <strong>Supporting Files</strong>
+                    </div>
+                    <ul className="evidence-paths">
+                      {selectedLiveCategory.evidencePaths.map((filePath) => (
+                        <li key={filePath}>
+                          <code>{filePath}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {complexity?.testObservation && (
+          <section className="card" aria-label="Test observation">
+            <div className="draft-header">
+              <h2>Test Observation</h2>
+              <span className="badge badge-muted">Separate observation</span>
+            </div>
+            <p className="subtitle">
+              Test files:{' '}
+              <strong>
+                {complexity.testObservation.testFileCount !== null
+                  ? complexity.testObservation.testFileCount
+                  : 'Not measured'}
+              </strong>{' '}
+              — {complexity.testObservation.note}
+            </p>
+          </section>
+        )}
 
         <section className="card" aria-label="Measured repository metrics">
           <div className="draft-header">

@@ -45,7 +45,8 @@ class RepositoryControllerTest {
                         false,
                         null,
                         List.of(new RepositoryFileEntry("README.md", 512L)),
-                        List.of(new RepositoryMetric("source_files", "Source Files", 1, "MEASURED", "files", "ok", List.of("README.md")))
+                        List.of(new RepositoryMetric("source_files", "Source Files", 1, "MEASURED", "files", "ok", List.of("README.md"))),
+                        null
                 ));
 
         mockMvc.perform(post("/api/repositories/inspect")
