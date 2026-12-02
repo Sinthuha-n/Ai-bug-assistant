@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { formatDraftAsMarkdown } from './markdown'
+import { formatDraftAsMarkdown, formatDraftBodyAsMarkdown } from './markdown'
 import { SAMPLE_DRAFT, SAMPLE_REPORT_TEXT } from './sampleDraft'
 import type {
   DraftBugReportResponse,
+  PublishGitHubIssueResponse,
   QuestionAnswer,
   SimilarIssuesResponse,
 } from './types'
@@ -44,6 +45,12 @@ export default function App({
   const [isSearchingSimilar, setIsSearchingSimilar] = useState(false)
   const [similarError, setSimilarError] = useState<string | null>(null)
   const [similarResults, setSimilarResults] = useState<SimilarIssuesResponse | null>(null)
+  const [githubRepos, setGithubRepos] = useState<string[]>([])
+  const [selectedGithubRepo, setSelectedGithubRepo] = useState('')
+  const [showPublishPreview, setShowPublishPreview] = useState(false)
+  const [isPublishing, setIsPublishing] = useState(false)
+  const [publishError, setPublishError] = useState<string | null>(null)
+  const [publishedIssue, setPublishedIssue] = useState<PublishGitHubIssueResponse | null>(null)
   const [copied, setCopied] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
@@ -78,6 +85,21 @@ export default function App({
       })
       .catch(() => {
         // Ignore project list errors; user can still type a project ID.
+      })
+    fetch('/api/github/repositories')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        if (cancelled || !Array.isArray(data)) {
+          return
+        }
+        const repos = data.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        setGithubRepos(repos)
+        if (repos.length > 0 && !repos.includes(selectedGithubRepo)) {
+          setSelectedGithubRepo(repos[0])
+        }
+      })
+      .catch(() => {
+        // Ignore GitHub repository list errors until publish is attempted.
       })
     return () => {
       cancelled = true
@@ -123,6 +145,9 @@ export default function App({
       setRefinedPreview(null)
       setSimilarResults(null)
       setSimilarError(null)
+      setShowPublishPreview(false)
+      setPublishError(null)
+      setPublishedIssue(null)
       setCopied(false)
       setExportError(null)
     } catch (err) {
@@ -196,6 +221,43 @@ export default function App({
     setRefineError(null)
   }
 
+  async function handleConfirmPublish() {
+    if (!draft || !showLiveOnlyControls || !selectedGithubRepo || !draft.title.trim() || isPublishing) {
+      return
+    }
+
+    setIsPublishing(true)
+    setPublishError(null)
+
+    try {
+      const response = await fetch('/api/github/issues', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          repository: selectedGithubRepo,
+          title: draft.title.trim(),
+          body: formatDraftBodyAsMarkdown(draft).trim(),
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error(await readErrorMessage(response))
+      }
+
+      const data: PublishGitHubIssueResponse = await response.json()
+      setPublishedIssue(data)
+      setShowPublishPreview(false)
+    } catch (err) {
+      setPublishError(
+        err instanceof Error ? err.message : 'Unable to publish issue to GitHub.',
+      )
+    } finally {
+      setIsPublishing(false)
+    }
+  }
+
   async function handleFindSimilarIssues() {
     if (
       !draft ||
@@ -260,6 +322,9 @@ export default function App({
     setRefinedPreview(null)
     setSimilarResults(null)
     setSimilarError(null)
+    setShowPublishPreview(false)
+    setPublishError(null)
+    setPublishedIssue(null)
     setError(null)
     setCopied(false)
     setExportError(null)
@@ -638,6 +703,126 @@ export default function App({
                       ) : (
                         <p className="empty-questions">No similar issues found in this project.</p>
                       )}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {showLiveOnlyControls && (
+                <section className="duplicates-panel" aria-label="Publish to GitHub">
+                  <div className="duplicates-controls">
+                    <div className="project-field">
+                      <label htmlFor="github-repo-select" className="label">
+                        GitHub Repository
+                      </label>
+                      {githubRepos.length > 0 ? (
+                        <select
+                          id="github-repo-select"
+                          className="input"
+                          value={selectedGithubRepo}
+                          onChange={(event) => {
+                            setSelectedGithubRepo(event.target.value)
+                            setPublishError(null)
+                          }}
+                        >
+                          {githubRepos.map((repo) => (
+                            <option key={repo} value={repo}>
+                              {repo}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <p className="empty-questions">
+                          No allowed GitHub repositories configured on the backend.
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="button-secondary"
+                      onClick={() => {
+                        setShowPublishPreview(true)
+                        setPublishError(null)
+                      }}
+                      disabled={!selectedGithubRepo || !draft.title.trim() || isPublishing}
+                    >
+                      Publish to GitHub
+                    </button>
+                  </div>
+
+                  {showPublishPreview && (
+                    <section className="preview-panel publish-preview" aria-label="GitHub publish preview">
+                      <div className="draft-header">
+                        <h3>Confirm GitHub Issue</h3>
+                        <span className="badge">{selectedGithubRepo}</span>
+                      </div>
+
+                      <div className="preview-fields">
+                        <div>
+                          <span className="preview-label">Destination Repository</span>
+                          <p className="preview-value">{selectedGithubRepo}</p>
+                        </div>
+                        <div>
+                          <span className="preview-label">Issue Title</span>
+                          <p className="preview-value">{draft.title.trim()}</p>
+                        </div>
+                        <div>
+                          <span className="preview-label">Markdown Body</span>
+                          <pre className="markdown-preview">
+                            {formatDraftBodyAsMarkdown(draft).trim() || '(Empty body)'}
+                          </pre>
+                        </div>
+                      </div>
+
+                      <div className="draft-actions">
+                        <button
+                          type="button"
+                          className="button-secondary"
+                          onClick={() => setShowPublishPreview(false)}
+                          disabled={isPublishing}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className="button-primary"
+                          onClick={() => void handleConfirmPublish()}
+                          disabled={isPublishing}
+                        >
+                          {isPublishing ? 'Publishing...' : 'Confirm & Create Issue'}
+                        </button>
+                      </div>
+                    </section>
+                  )}
+
+                  {publishError && (
+                    <div className="error-banner" role="alert">
+                      <div>
+                        <strong>Could not publish to GitHub</strong>
+                        <p>{publishError}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {publishedIssue && (
+                    <div className="success-banner" role="status">
+                      <div>
+                        <strong>
+                          Created GitHub issue #{publishedIssue.issueNumber} in{' '}
+                          {publishedIssue.repository}
+                        </strong>
+                        <p>
+                          <a
+                            href={publishedIssue.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="duplicate-link"
+                          >
+                            {publishedIssue.url}
+                          </a>
+                        </p>
+                      </div>
                     </div>
                   )}
                 </section>

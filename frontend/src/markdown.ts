@@ -1,12 +1,7 @@
 import type { DraftBugReportResponse } from './types'
 
-export function formatDraftAsMarkdown(draft: DraftBugReportResponse): string {
+export function formatDraftBodyAsMarkdown(draft: DraftBugReportResponse): string {
   const sections: string[] = []
-
-  const title = draft.title.trim()
-  if (title) {
-    sections.push(`# ${title}`)
-  }
 
   const actualBehaviour = draft.actualBehaviour.trim()
   if (actualBehaviour) {
@@ -25,6 +20,22 @@ export function formatDraftAsMarkdown(draft: DraftBugReportResponse): string {
   if (questions.length > 0) {
     const bulletList = questions.map((question) => `- ${question}`).join('\n')
     sections.push(`## Open questions\n\n${bulletList}`)
+  }
+
+  return sections.length > 0 ? `${sections.join('\n\n')}\n` : ''
+}
+
+export function formatDraftAsMarkdown(draft: DraftBugReportResponse): string {
+  const sections: string[] = []
+
+  const title = draft.title.trim()
+  if (title) {
+    sections.push(`# ${title}`)
+  }
+
+  const body = formatDraftBodyAsMarkdown(draft).trimEnd()
+  if (body) {
+    sections.push(body)
   }
 
   return sections.length > 0 ? `${sections.join('\n\n')}\n` : ''

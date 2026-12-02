@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDraftAsMarkdown } from './markdown'
+import { formatDraftAsMarkdown, formatDraftBodyAsMarkdown } from './markdown'
 
 describe('formatDraftAsMarkdown', () => {
   it('formats all non-empty sections including open questions', () => {
@@ -33,5 +33,19 @@ describe('formatDraftAsMarkdown', () => {
     )
     expect(markdown).not.toContain('Expected behaviour')
     expect(markdown).not.toContain('Open questions')
+  })
+
+  it('formats body without repeating the title', () => {
+    const body = formatDraftBodyAsMarkdown({
+      title: 'Board fails to load',
+      actualBehaviour: 'The board does not load.',
+      expectedBehaviour: 'The board should render tasks.',
+      missingQuestions: ['Which browser?'],
+    })
+
+    expect(body).not.toContain('# Board fails to load')
+    expect(body).toContain('## Actual behaviour')
+    expect(body).toContain('## Expected behaviour')
+    expect(body).toContain('## Open questions')
   })
 })
