@@ -1,4 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import {
+  clearAuthSession,
+  readAuthSessionFromCallbackOrStorage,
+  startManagedSignIn,
+  type AuthSession,
+} from './auth'
 import { formatDraftAsMarkdown, formatDraftBodyAsMarkdown } from './markdown'
 import { SAMPLE_DRAFT, SAMPLE_REPORT_TEXT } from './sampleDraft'
 import type {
@@ -12,6 +18,11 @@ type DraftSource = 'sample' | 'ai'
 
 interface AppProps {
   isDemoMode?: boolean
+  isHostedMode?: boolean
+  apiBaseUrl?: string
+  hostedDuplicateSearchEnabled?: boolean
+  initialAuthSession?: AuthSession | null
+  onSignIn?: () => void
 }
 
 async function readErrorMessage(response: Response): Promise<string> {
@@ -29,7 +40,20 @@ async function readErrorMessage(response: Response): Promise<string> {
 
 export default function App({
   isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true',
+  isHostedMode = import.meta.env.VITE_HOSTED_MODE === 'true',
+  apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '',
+  hostedDuplicateSearchEnabled = import.meta.env.VITE_HOSTED_DUPLICATE_SEARCH_ENABLED === 'true',
+  initialAuthSession,
+  onSignIn,
 }: AppProps) {
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
+    initialAuthSession !== undefined
+      ? initialAuthSession
+      : isHostedMode
+        ? readAuthSessionFromCallbackOrStorage()
+        : null,
+  )
+  const [authError, setAuthError] = useState<string | null>(null)
   const [reportText, setReportText] = useState('')
   const [sourceReportText, setSourceReportText] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -55,8 +79,27 @@ export default function App({
   const [exportError, setExportError] = useState<string | null>(null)
 
   const isBlank = reportText.trim().length === 0
+  const canUseLiveAi = !isDemoMode && (!isHostedMode || authSession !== null)
   const showLiveOnlyControls = !isDemoMode && draftSource === 'ai'
-  const showRefinementControls = showLiveOnlyControls
+  const showRefinementControls = showLiveOnlyControls && canUseLiveAi
+  const showDuplicateSearchControls =
+    showLiveOnlyControls && (!isHostedMode || hostedDuplicateSearchEnabled)
+  const showGitHubPublishControls = showLiveOnlyControls && !isHostedMode
+
+  function buildApiUrl(path: string): string {
+    return apiBaseUrl ? `${apiBaseUrl.replace(/\/$/, '')}${path}` : path
+  }
+
+  function buildAuthHeaders(includeJson = false): Record<string, string> {
+    const headers: Record<string, string> = {}
+    if (includeJson) {
+      headers['Content-Type'] = 'application/json'
+    }
+    if (authSession?.token) {
+      headers.Authorization = `Bearer ${authSession.token}`
+    }
+    return headers
+  }
   const hasAnyAnswer =
     draft !== null &&
     draft.missingQuestions.some((_, index) => (answers[index] ?? '').trim().length > 0)
@@ -71,40 +114,44 @@ export default function App({
       return
     }
     let cancelled = false
-    fetch('/api/projects')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: unknown) => {
-        if (cancelled || !Array.isArray(data)) {
-          return
-        }
-        const list = data.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-        setProjects(list)
-        if (list.length > 0 && !list.includes(selectedProjectId)) {
-          setSelectedProjectId(list[0])
-        }
-      })
-      .catch(() => {
-        // Ignore project list errors; user can still type a project ID.
-      })
-    fetch('/api/github/repositories')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: unknown) => {
-        if (cancelled || !Array.isArray(data)) {
-          return
-        }
-        const repos = data.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-        setGithubRepos(repos)
-        if (repos.length > 0 && !repos.includes(selectedGithubRepo)) {
-          setSelectedGithubRepo(repos[0])
-        }
-      })
-      .catch(() => {
-        // Ignore GitHub repository list errors until publish is attempted.
-      })
+    if (!isHostedMode || hostedDuplicateSearchEnabled) {
+      fetch(buildApiUrl('/api/projects'), { headers: buildAuthHeaders() })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: unknown) => {
+          if (cancelled || !Array.isArray(data)) {
+            return
+          }
+          const list = data.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          setProjects(list)
+          if (list.length > 0 && !list.includes(selectedProjectId)) {
+            setSelectedProjectId(list[0])
+          }
+        })
+        .catch(() => {
+          // Ignore project list errors; user can still type a project ID.
+        })
+    }
+    if (!isHostedMode) {
+      fetch(buildApiUrl('/api/github/repositories'))
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: unknown) => {
+          if (cancelled || !Array.isArray(data)) {
+            return
+          }
+          const repos = data.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          setGithubRepos(repos)
+          if (repos.length > 0 && !repos.includes(selectedGithubRepo)) {
+            setSelectedGithubRepo(repos[0])
+          }
+        })
+        .catch(() => {
+          // Ignore GitHub repository list errors until publish is attempted.
+        })
+    }
     return () => {
       cancelled = true
     }
-  }, [isDemoMode, draftSource])
+  }, [isDemoMode, isHostedMode, hostedDuplicateSearchEnabled, draftSource, authSession])
 
   useEffect(() => {
     if (!copied) {
@@ -115,7 +162,7 @@ export default function App({
   }, [copied])
 
   async function requestDraft() {
-    if (isBlank || isLoading || isRefining) {
+    if (isBlank || isLoading || isRefining || !canUseLiveAi) {
       return
     }
 
@@ -124,11 +171,9 @@ export default function App({
     const submittedReport = reportText
 
     try {
-      const response = await fetch('/api/bug-reports/draft', {
+      const response = await fetch(buildApiUrl('/api/bug-reports/draft'), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: buildAuthHeaders(true),
         body: JSON.stringify({ reportText: submittedReport }),
       })
 
@@ -177,11 +222,9 @@ export default function App({
     setRefineError(null)
 
     try {
-      const response = await fetch('/api/bug-reports/refine', {
+      const response = await fetch(buildApiUrl('/api/bug-reports/refine'), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: buildAuthHeaders(true),
         body: JSON.stringify({
           reportText: sourceReportText || reportText,
           currentDraft: draft,
@@ -273,11 +316,9 @@ export default function App({
     setSimilarError(null)
 
     try {
-      const response = await fetch('/api/issues/similar', {
+      const response = await fetch(buildApiUrl('/api/issues/similar'), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: buildAuthHeaders(true),
         body: JSON.stringify({
           projectId: selectedProjectId.trim(),
           title: draft.title,
@@ -377,14 +418,66 @@ export default function App({
     URL.revokeObjectURL(url)
   }
 
+  function handleSignInClick() {
+    setAuthError(null)
+    if (onSignIn) {
+      onSignIn()
+      return
+    }
+    if (!startManagedSignIn()) {
+      setAuthError('Sign-in provider is not configured for this build.')
+    }
+  }
+
+  function handleSignOutClick() {
+    clearAuthSession()
+    setAuthSession(null)
+    setAuthError(null)
+  }
+
   return (
     <div className="page">
       <header className="header">
-        <p className="eyebrow">Planora</p>
-        <h1>AI Bug Report Assistant</h1>
+        <div className="header-top">
+          <div>
+            <p className="eyebrow">Planora</p>
+            <h1>AI Bug Report Assistant</h1>
+          </div>
+          {isHostedMode && !isDemoMode && (
+            <div className="auth-controls">
+              {authSession ? (
+                <>
+                  <span className="auth-status">
+                    Signed in{authSession.label ? ` as ${authSession.label}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    onClick={handleSignOutClick}
+                  >
+                    Sign out
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="button-primary"
+                  onClick={handleSignInClick}
+                >
+                  Sign in
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         <p className="subtitle">
           Paste a rough bug report to generate an editable ticket draft and follow-up questions.
         </p>
+        {authError && (
+          <p className="auth-error" role="alert">
+            {authError}
+          </p>
+        )}
       </header>
 
       <main className="layout">
@@ -414,7 +507,7 @@ export default function App({
                 <button
                   type="submit"
                   className="button-primary"
-                  disabled={isBlank || isLoading}
+                  disabled={isBlank || isLoading || !canUseLiveAi}
                 >
                   {isLoading ? 'Generating...' : 'Generate Draft'}
                 </button>
@@ -423,6 +516,11 @@ export default function App({
             {isDemoMode && (
               <p className="demo-note">
                 Static demo mode: live AI generation is available when running the backend locally.
+              </p>
+            )}
+            {!isDemoMode && isHostedMode && !authSession && (
+              <p className="demo-note">
+                Sign in to generate or refine live AI drafts. You can try the sample workflow without signing in.
               </p>
             )}
           </form>
@@ -606,7 +704,7 @@ export default function App({
                 </section>
               )}
 
-              {showLiveOnlyControls && (
+              {showDuplicateSearchControls && (
                 <section className="duplicates-panel" aria-label="Duplicate issue search">
                   <div className="duplicates-controls">
                     <div className="project-field">
@@ -708,7 +806,7 @@ export default function App({
                 </section>
               )}
 
-              {showLiveOnlyControls && (
+              {showGitHubPublishControls && (
                 <section className="duplicates-panel" aria-label="Publish to GitHub">
                   <div className="duplicates-controls">
                     <div className="project-field">

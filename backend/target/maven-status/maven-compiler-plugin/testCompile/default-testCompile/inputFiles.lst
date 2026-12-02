@@ -1,6 +1,8 @@
 /Users/sinthuha/Desktop/ai-bug-assistant/backend/src/test/java/com/planora/bugassistant/controller/BugReportControllerTest.java
 /Users/sinthuha/Desktop/ai-bug-assistant/backend/src/test/java/com/planora/bugassistant/controller/GitHubControllerTest.java
+/Users/sinthuha/Desktop/ai-bug-assistant/backend/src/test/java/com/planora/bugassistant/controller/HostedModeControllerTest.java
 /Users/sinthuha/Desktop/ai-bug-assistant/backend/src/test/java/com/planora/bugassistant/controller/IssueControllerTest.java
 /Users/sinthuha/Desktop/ai-bug-assistant/backend/src/test/java/com/planora/bugassistant/service/GitHubIssueServiceTest.java
 /Users/sinthuha/Desktop/ai-bug-assistant/backend/src/test/java/com/planora/bugassistant/service/IssueSearchServiceTest.java
 /Users/sinthuha/Desktop/ai-bug-assistant/backend/src/test/java/com/planora/bugassistant/service/OpenAiBugReportDraftServiceTest.java
+/Users/sinthuha/Desktop/ai-bug-assistant/backend/src/test/java/com/planora/bugassistant/service/QuotaServiceTest.java
