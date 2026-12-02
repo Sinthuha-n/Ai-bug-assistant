@@ -60,6 +60,31 @@ class RepositoryControllerTest {
     }
 
     @Test
+    void inspectRepository_allowsLocalViteOriginInLocalMode() throws Exception {
+        when(inspectService.inspectRepository("https://github.com/Sinthuha-n/Ai-bug-assistant"))
+                .thenReturn(new RepositoryInspectResponse(
+                        "Sinthuha-n/Ai-bug-assistant",
+                        "main",
+                        "abc123456789",
+                        "abc1234",
+                        1,
+                        false,
+                        null,
+                        List.of(new RepositoryFileEntry("README.md", 512L)),
+                        List.of(),
+                        null,
+                        null
+                ));
+
+        mockMvc.perform(post("/api/repositories/inspect")
+                        .header("Origin", "http://localhost:5173")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"repositoryUrl\":\"https://github.com/Sinthuha-n/Ai-bug-assistant\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.repository").value("Sinthuha-n/Ai-bug-assistant"));
+    }
+
+    @Test
     void inspectRepository_returnsBadRequestForBlankUrl() throws Exception {
         mockMvc.perform(post("/api/repositories/inspect")
                         .contentType(MediaType.APPLICATION_JSON)
