@@ -6,12 +6,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.planora.bugassistant.config.GitHubProperties;
 import com.planora.bugassistant.dto.RepositoryFileEntry;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
+import com.planora.bugassistant.dto.RepositoryMetric;
 import com.planora.bugassistant.exception.DraftGenerationException;
 import java.net.SocketTimeoutException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
@@ -22,6 +26,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 @Service
@@ -29,6 +34,10 @@ public class GitHubRepositoryInspectService {
 
     private static final Logger log = LoggerFactory.getLogger(GitHubRepositoryInspectService.class);
     private static final int MAX_FILES = 500;
+    private static final int MAX_FILES_TO_READ = 60;
+    private static final long MAX_SINGLE_FILE_BYTES = 100_000L;
+    private static final long MAX_TOTAL_BYTES = 1_000_000L;
+    private static final long MAX_ANALYSIS_DURATION_MS = 10_000L;
     private static final Pattern OWNER_PATTERN = Pattern.compile("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$");
     private static final Pattern REPO_PATTERN = Pattern.compile("^[A-Za-z0-9._-]+$");
     private static final Set<String> EXCLUDED_SEGMENTS = Set.of(
@@ -47,15 +56,18 @@ public class GitHubRepositoryInspectService {
     private final RestClient githubRestClient;
     private final GitHubProperties properties;
     private final ObjectMapper objectMapper;
+    private final RepositoryMetricsAnalyzer metricsAnalyzer;
 
     public GitHubRepositoryInspectService(
             RestClient githubRestClient,
             GitHubProperties properties,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            RepositoryMetricsAnalyzer metricsAnalyzer
     ) {
         this.githubRestClient = githubRestClient;
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.metricsAnalyzer = metricsAnalyzer;
     }
 
     public RepositoryInspectResponse inspectRepository(String repositoryUrl) {
@@ -131,6 +143,21 @@ public class GitHubRepositoryInspectService {
             truncationNotice = "Showing the first " + MAX_FILES + " non-generated files (application limit reached).";
         }
 
+        Map<String, String> fileContents = new LinkedHashMap<>();
+        boolean contentReadsIncomplete = readEligibleFiles(
+                ownerRepo,
+                commitSha,
+                files,
+                fileContents
+        );
+
+        List<RepositoryMetric> metrics = metricsAnalyzer.analyze(
+                files,
+                truncated,
+                fileContents,
+                contentReadsIncomplete
+        );
+
         String shortSha = commitSha.length() >= 7 ? commitSha.substring(0, 7) : commitSha;
         return new RepositoryInspectResponse(
                 canonicalName,
@@ -140,8 +167,78 @@ public class GitHubRepositoryInspectService {
                 files.size(),
                 truncated,
                 truncationNotice,
-                files
+                files,
+                metrics
         );
+    }
+
+    private boolean readEligibleFiles(
+            OwnerRepo ownerRepo,
+            String commitSha,
+            List<RepositoryFileEntry> files,
+            Map<String, String> fileContents
+    ) {
+        boolean incomplete = false;
+        int filesRead = 0;
+        long totalBytesRead = 0L;
+        long deadlineMs = System.currentTimeMillis() + MAX_ANALYSIS_DURATION_MS;
+
+        for (RepositoryFileEntry file : files) {
+            if (!metricsAnalyzer.isEligibleForContentRead(file.path())) {
+                continue;
+            }
+            if (filesRead >= MAX_FILES_TO_READ
+                    || totalBytesRead >= MAX_TOTAL_BYTES
+                    || System.currentTimeMillis() >= deadlineMs) {
+                incomplete = true;
+                break;
+            }
+            if (file.size() != null && file.size() > MAX_SINGLE_FILE_BYTES) {
+                incomplete = true;
+                continue;
+            }
+
+            String content = fetchRawFileContent(ownerRepo, commitSha, file.path());
+            if (content == null) {
+                incomplete = true;
+                continue;
+            }
+
+            long byteLen = content.getBytes(StandardCharsets.UTF_8).length;
+            if (byteLen > MAX_SINGLE_FILE_BYTES || totalBytesRead + byteLen > MAX_TOTAL_BYTES) {
+                incomplete = true;
+                continue;
+            }
+
+            fileContents.put(file.path(), content);
+            filesRead++;
+            totalBytesRead += byteLen;
+        }
+
+        return incomplete;
+    }
+
+    private String fetchRawFileContent(OwnerRepo ownerRepo, String commitSha, String filePath) {
+        if (filePath.contains("?") || filePath.contains("#") || filePath.contains("..")) {
+            return null;
+        }
+
+        RestClient.RequestHeadersSpec<?> spec = githubRestClient.get()
+                .uri("/repos/{owner}/{repo}/contents/" + filePath + "?ref={ref}",
+                        ownerRepo.owner(), ownerRepo.repo(), commitSha)
+                .header(HttpHeaders.ACCEPT, "application/vnd.github.raw+json")
+                .header("X-GitHub-Api-Version", "2022-11-28");
+
+        if (properties.readToken() != null && !properties.readToken().isBlank()) {
+            spec = spec.header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.readToken().trim());
+        }
+
+        try {
+            return spec.retrieve().body(String.class);
+        } catch (RestClientException ex) {
+            log.warn("Skipped unreadable file '{}' during snapshot metrics: {}", filePath, ex.getClass().getSimpleName());
+            return null;
+        }
     }
 
     static OwnerRepo parseAndValidateGitHubUrl(String rawUrl) {

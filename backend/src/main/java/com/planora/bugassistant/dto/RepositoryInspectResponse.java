@@ -10,6 +10,7 @@ public record RepositoryInspectResponse(
         int totalFilesReturned,
         boolean truncated,
         String truncationNotice,
-        List<RepositoryFileEntry> files
+        List<RepositoryFileEntry> files,
+        List<RepositoryMetric> metrics
 ) {
 }
