@@ -1,3 +1,5 @@
+import type { CodeAnalysisResult } from './types'
+
 export interface AnalysisEvidenceItem {
   label: string;
   count: string;
@@ -128,4 +130,100 @@ export const SAMPLE_ANALYSIS: SampleAnalysisFixture = {
       ],
     },
   ],
+}
+
+export const SAMPLE_CODE_ANALYSIS: CodeAnalysisResult = {
+  status: 'MEASURED',
+  note: 'Sample static code analysis across representative TypeScript and Java files.',
+  analyzedFiles: 12,
+  topFunctions: [
+    {
+      name: 'inspectRepository',
+      language: 'Java',
+      complexity: 9,
+      filePath: 'backend/src/main/java/com/planora/bugassistant/service/GitHubRepositoryInspectService.java',
+      startLine: 73,
+      endLine: 175,
+    },
+    {
+      name: 'BugAssistantPage',
+      language: 'TypeScript',
+      complexity: 7,
+      filePath: 'frontend/src/components/BugAssistantPage.tsx',
+      startLine: 41,
+      endLine: 390,
+    },
+  ],
+  repeatedBlocks: [
+    {
+      tokenCount: 20,
+      firstLocation: {
+        filePath: 'backend/src/main/java/com/planora/bugassistant/service/OpenAiBugReportDraftService.java',
+        startLine: 162,
+        endLine: 179,
+      },
+      secondLocation: {
+        filePath: 'backend/src/main/java/com/planora/bugassistant/service/GitHubIssueService.java',
+        startLine: 102,
+        endLine: 118,
+      },
+    },
+  ],
+  patterns: [
+    {
+      id: 'spring_security',
+      name: 'Spring Security Configuration',
+      detected: true,
+      locations: [
+        {
+          filePath: 'backend/src/main/java/com/planora/bugassistant/config/SecurityConfig.java',
+          startLine: 19,
+          endLine: 19,
+        },
+      ],
+    },
+    {
+      id: 'websocket_handlers',
+      name: 'WebSocket Handlers',
+      detected: false,
+      locations: [],
+    },
+    {
+      id: 'controller_layer',
+      name: 'Controller Layer',
+      detected: true,
+      locations: [
+        {
+          filePath: 'backend/src/main/java/com/planora/bugassistant/controller/BugReportController.java',
+          startLine: 15,
+          endLine: 15,
+        },
+      ],
+    },
+    {
+      id: 'service_layer',
+      name: 'Service Layer',
+      detected: true,
+      locations: [
+        {
+          filePath: 'backend/src/main/java/com/planora/bugassistant/service/OpenAiBugReportDraftService.java',
+          startLine: 23,
+          endLine: 23,
+        },
+      ],
+    },
+    {
+      id: 'repository_layer',
+      name: 'Repository Layer',
+      detected: true,
+      locations: [
+        {
+          filePath: 'backend/src/main/java/com/planora/bugassistant/repository/IssueRepository.java',
+          startLine: 16,
+          endLine: 16,
+        },
+      ],
+    },
+  ],
+  parseFailures: [],
 }

@@ -46,6 +46,7 @@ class RepositoryControllerTest {
                         null,
                         List.of(new RepositoryFileEntry("README.md", 512L)),
                         List.of(new RepositoryMetric("source_files", "Source Files", 1, "MEASURED", "files", "ok", List.of("README.md"))),
+                        null,
                         null
                 ));
 

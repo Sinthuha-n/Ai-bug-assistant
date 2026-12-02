@@ -634,6 +634,9 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     expect(evidencePanel.textContent).toContain('3 files')
     expect(evidencePanel.textContent).toContain('SecurityConfig.java')
     expect(evidencePanel.textContent).toContain('Observed signal: OAuth2 JWT + per-user quota')
+    const sampleCodeSection = screen.getByLabelText('Code analysis')
+    expect(sampleCodeSection.textContent).toContain('Sample code analysis')
+    expect(sampleCodeSection.textContent).toContain('inspectRepository')
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
@@ -644,7 +647,7 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     expect(screen.getByRole('heading', { name: 'Compare Repositories' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Compare' }).getAttribute('aria-current')).toBe('page')
 
-    fireEvent.click(screen.getByRole('link', { name: 'View sample analysis' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Back to Analyzer' }))
     expect(window.location.pathname).toBe('/analyzer')
     expect(screen.getByText('Sample analysis')).toBeTruthy()
 
@@ -732,6 +735,39 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
               evidencePaths: [],
             },
           },
+          codeAnalysis: {
+            status: 'PARTIAL',
+            note: 'Partial analysis: 1 file(s) had parse errors.',
+            analyzedFiles: 2,
+            topFunctions: [
+              {
+                name: 'renderItem',
+                language: 'TypeScript',
+                complexity: 4,
+                filePath: 'src/index.ts',
+                startLine: 10,
+                endLine: 25,
+              },
+            ],
+            repeatedBlocks: [
+              {
+                tokenCount: 20,
+                firstLocation: { filePath: 'src/a.ts', startLine: 1, endLine: 8 },
+                secondLocation: { filePath: 'src/b.ts', startLine: 1, endLine: 8 },
+              },
+            ],
+            patterns: [
+              {
+                id: 'spring_security',
+                name: 'Spring Security Configuration',
+                detected: false,
+                locations: [],
+              },
+            ],
+            parseFailures: [
+              { filePath: 'src/Broken.java', reason: 'Java syntax error.' },
+            ],
+          },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       ),
@@ -766,6 +802,12 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
 
     const testObs = screen.getByLabelText('Test observation')
     expect(testObs.textContent).toContain('Separate observation')
+
+    const codeAnalysis = screen.getByLabelText('Code analysis')
+    expect(codeAnalysis.textContent).toContain('renderItem')
+    expect(codeAnalysis.textContent).toContain('L10–L25')
+    expect(codeAnalysis.textContent).toContain('src/a.ts (L1–L8)')
+    expect(codeAnalysis.textContent).toContain('src/Broken.java')
 
     const fileList = screen.getByLabelText('Repository files')
     expect(fileList.textContent).toContain('README.md')
@@ -807,5 +849,102 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     const demoInput = screen.getByLabelText('GitHub repository URL') as HTMLInputElement
     fireEvent.change(demoInput, { target: { value: 'https://github.com/octocat/Hello-World' } })
     expect((screen.getByRole('button', { name: 'Analyze' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('runs offline sample comparison with zero API requests and shows deltas, provisional labels, and Not measured', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    window.history.replaceState(null, '', '/compare')
+    render(<App isDemoMode={true} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try sample comparison' }))
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(screen.getByText('Sample comparison')).toBeTruthy()
+
+    const cards = screen.getByLabelText('Compared repositories')
+    expect(cards.textContent).toContain('acme/todo-starter')
+    expect(cards.textContent).toContain('Sinthuha-n/ai-bug-assistant')
+    expect(cards.textContent).toContain('Provisional (65% coverage)')
+    expect(cards.textContent).toContain('Not directly comparable: measured categories differ')
+
+    const table = screen.getByLabelText('Category comparison')
+    expect(table.textContent).toContain('+50 points')
+    expect(table.textContent).toContain('Not measured')
+
+    // Switch baseline to Sinthuha-n/ai-bug-assistant
+    fireEvent.click(screen.getByRole('button', { name: 'Set as baseline' }))
+    expect(table.textContent).toContain('-50 points')
+  })
+
+  it('keeps successful comparison results visible when another repository fails and supports retry', async () => {
+    const validRepo = {
+      repository: 'octocat/Hello-World',
+      defaultBranch: 'main',
+      commitSha: '7fd1a60b01f91b314f59955a4e4d4e80d8edf11d',
+      shortSha: '7fd1a60',
+      totalFilesReturned: 2,
+      truncated: false,
+      truncationNotice: null,
+      files: [{ path: 'README.md', size: 100 }],
+      complexity: {
+        scoringVersion: 'v1.0.0',
+        commitSha: '7fd1a60b01f91b314f59955a4e4d4e80d8edf11d',
+        overallScore: 25,
+        difficultyBand: 'Beginner',
+        status: 'MEASURED',
+        provisional: false,
+        measuredWeightCoverage: 100,
+        summary: 'Complete',
+        categories: [],
+        testObservation: { testFileCount: 0, status: 'MEASURED', note: '', evidencePaths: [] },
+      },
+    }
+
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(validRepo), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'Repository was not found.' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ...validRepo,
+            repository: 'octocat/Spoon-Knife',
+            shortSha: 'bb12345',
+            complexity: { ...validRepo.complexity, overallScore: 45, difficultyBand: 'Intermediate' },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+
+    window.history.replaceState(null, '', '/compare')
+    render(<App />)
+
+    const urlInput = screen.getByLabelText(/Add GitHub repository URL/i) as HTMLInputElement
+    fireEvent.change(urlInput, { target: { value: 'https://github.com/octocat/Hello-World' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add & Analyze' }))
+
+    expect(await screen.findByRole('heading', { name: 'octocat/Hello-World' })).toBeTruthy()
+
+    fireEvent.change(urlInput, { target: { value: 'https://github.com/octocat/missing' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add & Analyze' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Repository was not found.')
+    // First repo remains visible!
+    expect(screen.getByRole('heading', { name: 'octocat/Hello-World' })).toBeTruthy()
+
+    // Retry second repo
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('heading', { name: 'octocat/Spoon-Knife' })).toBeTruthy()
+    expect(screen.getByText('+20 points')).toBeTruthy()
   })
 })
