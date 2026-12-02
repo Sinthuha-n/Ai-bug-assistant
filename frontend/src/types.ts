@@ -9,3 +9,16 @@ export interface QuestionAnswer {
   question: string;
   answer: string;
 }
+
+export interface SimilarIssueMatch {
+  projectId: string;
+  issueId: string;
+  title: string;
+  url: string | null;
+  score: number;
+}
+
+export interface SimilarIssuesResponse {
+  searchMode: string;
+  matches: SimilarIssueMatch[];
+}

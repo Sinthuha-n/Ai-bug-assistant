@@ -35,7 +35,7 @@ class OpenAiBugReportDraftServiceTest {
     void generateDraft_parsesValidStructuredOutput() throws Exception {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.openai.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "https://api.openai.com", 20);
+        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "text-embedding-3-small", "https://api.openai.com", 20);
         OpenAiBugReportDraftService service = new OpenAiBugReportDraftService(builder.build(), properties, objectMapper);
 
         String draftJson = """
@@ -75,7 +75,7 @@ class OpenAiBugReportDraftServiceTest {
     void generateDraft_allowsEmptyExpectedBehaviourAndEmptyMissingQuestions() throws Exception {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.openai.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "https://api.openai.com", 20);
+        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "text-embedding-3-small", "https://api.openai.com", 20);
         OpenAiBugReportDraftService service = new OpenAiBugReportDraftService(builder.build(), properties, objectMapper);
 
         String draftJson = """
@@ -104,7 +104,7 @@ class OpenAiBugReportDraftServiceTest {
     @Test
     void generateDraft_throwsServiceUnavailableWhenApiKeyMissing() {
         RestClient client = RestClient.builder().baseUrl("https://api.openai.com").build();
-        OpenAiProperties properties = new OpenAiProperties("", "gpt-4o-mini", "https://api.openai.com", 20);
+        OpenAiProperties properties = new OpenAiProperties("", "gpt-4o-mini", "text-embedding-3-small", "https://api.openai.com", 20);
         OpenAiBugReportDraftService service = new OpenAiBugReportDraftService(client, properties, objectMapper);
 
         assertThatThrownBy(() -> service.generateDraft("Board work aagala"))
@@ -120,7 +120,7 @@ class OpenAiBugReportDraftServiceTest {
     void generateDraft_throwsBadGatewayOnProviderHttpError() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.openai.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "https://api.openai.com", 20);
+        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "text-embedding-3-small", "https://api.openai.com", 20);
         OpenAiBugReportDraftService service = new OpenAiBugReportDraftService(builder.build(), properties, objectMapper);
 
         server.expect(requestTo("https://api.openai.com/v1/chat/completions"))
@@ -140,7 +140,7 @@ class OpenAiBugReportDraftServiceTest {
     void generateDraft_throwsGatewayTimeoutOnSocketTimeout() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.openai.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "https://api.openai.com", 20);
+        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "text-embedding-3-small", "https://api.openai.com", 20);
         OpenAiBugReportDraftService service = new OpenAiBugReportDraftService(builder.build(), properties, objectMapper);
 
         server.expect(requestTo("https://api.openai.com/v1/chat/completions"))
@@ -162,7 +162,7 @@ class OpenAiBugReportDraftServiceTest {
     void generateDraft_throwsBadGatewayWhenProviderReturnsBlankTitle() throws Exception {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.openai.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "https://api.openai.com", 20);
+        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "text-embedding-3-small", "https://api.openai.com", 20);
         OpenAiBugReportDraftService service = new OpenAiBugReportDraftService(builder.build(), properties, objectMapper);
 
         String invalidDraftJson = """
@@ -196,7 +196,7 @@ class OpenAiBugReportDraftServiceTest {
     void refineDraft_sendsReportCurrentDraftAndAnswersAndParsesRefinedResponse() throws Exception {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.openai.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "https://api.openai.com", 20);
+        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "text-embedding-3-small", "https://api.openai.com", 20);
         OpenAiBugReportDraftService service = new OpenAiBugReportDraftService(builder.build(), properties, objectMapper);
 
         String refinedJson = """

@@ -1,0 +1,92 @@
+[
+  {
+    "id": "dup-01",
+    "kind": "keyword-duplicate",
+    "projectId": "planora-web",
+    "title": "Task returns to To Do after refreshing Kanban board",
+    "actualBehaviour": "After moving a task to In Progress, refreshing the browser shows it in To Do.",
+    "expectedBehaviour": "The task should stay in In Progress.",
+    "expectedDuplicateIssueId": "WEB-101"
+  },
+  {
+    "id": "dup-02",
+    "kind": "reworded-duplicate",
+    "projectId": "planora-web",
+    "title": "Column change disappears on page reload",
+    "actualBehaviour": "Dragging a card to another status column is lost as soon as I reload the tab.",
+    "expectedBehaviour": "Status changes should persist across reloads.",
+    "expectedDuplicateIssueId": "WEB-101"
+  },
+  {
+    "id": "dup-03",
+    "kind": "keyword-duplicate",
+    "projectId": "planora-web",
+    "title": "Billing invoice download returns 404 error",
+    "actualBehaviour": "Clicking Download Invoice opens a 404 JSON response instead of a PDF file.",
+    "expectedBehaviour": "The PDF invoice should download.",
+    "expectedDuplicateIssueId": "WEB-102"
+  },
+  {
+    "id": "dup-04",
+    "kind": "reworded-duplicate",
+    "projectId": "planora-web",
+    "title": "Sign-in rejects accurate password",
+    "actualBehaviour": "Submitting the right password displays an authentication failure message.",
+    "expectedBehaviour": "The user should be signed in.",
+    "expectedDuplicateIssueId": "WEB-103"
+  },
+  {
+    "id": "dup-05",
+    "kind": "keyword-duplicate",
+    "projectId": "planora-mobile",
+    "title": "Mobile app crashes on splash screen",
+    "actualBehaviour": "Launching the app pauses for 3 seconds on the splash screen and crashes.",
+    "expectedBehaviour": "The app should load the home screen.",
+    "expectedDuplicateIssueId": "MOB-201"
+  },
+  {
+    "id": "dup-06",
+    "kind": "reworded-duplicate",
+    "projectId": "planora-mobile",
+    "title": "Session drops when changing from Wi-Fi to cellular",
+    "actualBehaviour": "Moving from Wi-Fi to 4G/5G signs me out while viewing order details.",
+    "expectedBehaviour": "The session should remain active across network transitions.",
+    "expectedDuplicateIssueId": "MOB-202"
+  },
+  {
+    "id": "dup-07",
+    "kind": "reworded-duplicate",
+    "projectId": "planora-mobile",
+    "title": "Camera permission causes blank white screen in profile",
+    "actualBehaviour": "Accepting camera access in Edit Profile hangs on a white screen instead of showing photos.",
+    "expectedBehaviour": "The image selector should appear.",
+    "expectedDuplicateIssueId": "MOB-203"
+  },
+  {
+    "id": "unrel-01",
+    "kind": "unrelated",
+    "projectId": "planora-web",
+    "title": "Dark mode sidebar contrast is too low",
+    "actualBehaviour": "Gray text on the dark sidebar background is hard to read.",
+    "expectedBehaviour": "Sidebar labels should meet WCAG contrast ratios.",
+    "expectedDuplicateIssueId": null
+  },
+  {
+    "id": "unrel-02",
+    "kind": "unrelated",
+    "projectId": "planora-mobile",
+    "title": "Haptic feedback missing on pull-to-refresh",
+    "actualBehaviour": "Pulling down the feed refreshes items without vibration.",
+    "expectedBehaviour": "A subtle haptic pulse should play when refresh triggers.",
+    "expectedDuplicateIssueId": null
+  },
+  {
+    "id": "scope-01",
+    "kind": "cross-project-unrelated",
+    "projectId": "planora-mobile",
+    "title": "Kanban task returns to To Do after browser refresh",
+    "actualBehaviour": "Refreshing the Kanban board reverts a task to To Do.",
+    "expectedBehaviour": "Task should stay in In Progress.",
+    "expectedDuplicateIssueId": null
+  }
+]
