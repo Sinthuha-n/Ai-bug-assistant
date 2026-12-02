@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { formatDraftAsMarkdown } from './markdown'
 import type { DraftBugReportResponse } from './types'
 
 export default function App() {
@@ -6,8 +7,18 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState<DraftBugReportResponse | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
 
   const isBlank = reportText.trim().length === 0
+
+  useEffect(() => {
+    if (!copied) {
+      return
+    }
+    const timer = window.setTimeout(() => setCopied(false), 2000)
+    return () => window.clearTimeout(timer)
+  }, [copied])
 
   async function requestDraft() {
     if (isBlank || isLoading) {
@@ -41,6 +52,8 @@ export default function App() {
 
       const data: DraftBugReportResponse = await response.json()
       setDraft(data)
+      setCopied(false)
+      setExportError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to generate draft. Please try again.')
     } finally {
@@ -51,6 +64,53 @@ export default function App() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     void requestDraft()
+  }
+
+  function updateDraft(patch: Partial<DraftBugReportResponse>) {
+    if (!draft) {
+      return
+    }
+    setDraft({ ...draft, ...patch })
+    setCopied(false)
+    setExportError(null)
+  }
+
+  async function handleCopyMarkdown() {
+    if (!draft) {
+      return
+    }
+
+    setCopied(false)
+    setExportError(null)
+
+    const markdown = formatDraftAsMarkdown(draft)
+
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard API unavailable')
+      }
+      await navigator.clipboard.writeText(markdown)
+      setCopied(true)
+    } catch {
+      setExportError('Could not copy to clipboard. You can still download bug-report.md.')
+    }
+  }
+
+  function handleDownloadMarkdown() {
+    if (!draft) {
+      return
+    }
+
+    const markdown = formatDraftAsMarkdown(draft)
+    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'bug-report.md'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
   }
 
   return (
@@ -123,9 +183,7 @@ export default function App() {
                   type="text"
                   className="input"
                   value={draft.title}
-                  onChange={(event) =>
-                    setDraft({ ...draft, title: event.target.value })
-                  }
+                  onChange={(event) => updateDraft({ title: event.target.value })}
                 />
               </div>
 
@@ -138,9 +196,7 @@ export default function App() {
                   className="textarea"
                   rows={3}
                   value={draft.actualBehaviour}
-                  onChange={(event) =>
-                    setDraft({ ...draft, actualBehaviour: event.target.value })
-                  }
+                  onChange={(event) => updateDraft({ actualBehaviour: event.target.value })}
                 />
               </div>
 
@@ -153,9 +209,7 @@ export default function App() {
                   className="textarea"
                   rows={3}
                   value={draft.expectedBehaviour}
-                  onChange={(event) =>
-                    setDraft({ ...draft, expectedBehaviour: event.target.value })
-                  }
+                  onChange={(event) => updateDraft({ expectedBehaviour: event.target.value })}
                 />
               </div>
 
@@ -171,6 +225,32 @@ export default function App() {
                   <p className="empty-questions">No follow-up questions needed.</p>
                 )}
               </div>
+
+              <div className="draft-actions">
+                <button
+                  type="button"
+                  className="button-secondary"
+                  onClick={() => void handleCopyMarkdown()}
+                >
+                  {copied ? 'Copied' : 'Copy Markdown'}
+                </button>
+                <button
+                  type="button"
+                  className="button-secondary"
+                  onClick={handleDownloadMarkdown}
+                >
+                  Download .md
+                </button>
+              </div>
+
+              {exportError && (
+                <div className="error-banner" role="alert">
+                  <div>
+                    <strong>Copy failed</strong>
+                    <p>{exportError}</p>
+                  </div>
+                </div>
+              )}
             </div>
           </section>
         )}

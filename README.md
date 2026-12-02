@@ -63,3 +63,24 @@ Board work aagala
   - Returns `503 Service Unavailable` if `OPENAI_API_KEY` is not configured.
   - Returns `502 Bad Gateway` or `504 Gateway Timeout` if the provider fails, times out, or returns an invalid draft.
   - Returns `200 OK` with `title`, `actualBehaviour`, `expectedBehaviour`, and `missingQuestions`.
+
+## Exported Markdown Example
+
+Using **Copy Markdown** or **Download .md** (`bug-report.md`) exports the current edited draft and omits any empty sections:
+
+```markdown
+# Task returns to To Do after refreshing the Kanban board
+
+## Actual behaviour
+
+After moving a task to In Progress, refreshing the board shows it in To Do again.
+
+## Expected behaviour
+
+The task should stay in In Progress after refreshing.
+
+## Open questions
+
+- Which browser were you using?
+- Does this happen every time?
+```
