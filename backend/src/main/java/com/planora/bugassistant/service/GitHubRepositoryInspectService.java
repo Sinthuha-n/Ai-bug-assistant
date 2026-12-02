@@ -30,6 +30,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.util.UriUtils;
 
 @Service
 public class GitHubRepositoryInspectService {
@@ -241,22 +242,46 @@ public class GitHubRepositoryInspectService {
             return null;
         }
 
-        RestClient.RequestHeadersSpec<?> spec = githubRestClient.get()
-                .uri("/repos/{owner}/{repo}/contents/" + filePath + "?ref={ref}",
-                        ownerRepo.owner(), ownerRepo.repo(), commitSha)
-                .header(HttpHeaders.ACCEPT, "application/vnd.github.raw+json")
-                .header("X-GitHub-Api-Version", "2022-11-28");
-
-        if (properties.readToken() != null && !properties.readToken().isBlank()) {
-            spec = spec.header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.readToken().trim());
-        }
-
         try {
+            RestClient.RequestHeadersSpec<?> spec = githubRestClient.get()
+                    .uri(uriBuilder -> buildContentsUri(uriBuilder, ownerRepo, commitSha, filePath))
+                    .header(HttpHeaders.ACCEPT, "application/vnd.github.raw+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28");
+
+            if (properties.readToken() != null && !properties.readToken().isBlank()) {
+                spec = spec.header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.readToken().trim());
+            }
+
             return spec.retrieve().body(String.class);
-        } catch (RestClientException ex) {
+        } catch (RestClientException | IllegalArgumentException ex) {
             log.warn("Skipped unreadable file '{}' during snapshot metrics: {}", filePath, ex.getClass().getSimpleName());
             return null;
         }
+    }
+
+    private URI buildContentsUri(
+            org.springframework.web.util.UriBuilder uriBuilder,
+            OwnerRepo ownerRepo,
+            String commitSha,
+            String filePath
+    ) {
+        URI baseUri = uriBuilder
+                .path("/repos/{owner}/{repo}/contents")
+                .queryParam("ref", "{ref}")
+                .build(ownerRepo.owner(), ownerRepo.repo(), commitSha);
+
+        StringBuilder encodedPath = new StringBuilder();
+        for (String segment : filePath.split("/")) {
+            if (!segment.isEmpty()) {
+                encodedPath.append('/').append(UriUtils.encodePathSegment(segment, StandardCharsets.UTF_8));
+            }
+        }
+
+        String baseString = baseUri.toString();
+        int queryIndex = baseString.indexOf('?');
+        String pathPrefix = queryIndex >= 0 ? baseString.substring(0, queryIndex) : baseString;
+        String querySuffix = queryIndex >= 0 ? baseString.substring(queryIndex) : "";
+        return URI.create(pathPrefix + encodedPath + querySuffix);
     }
 
     static OwnerRepo parseAndValidateGitHubUrl(String rawUrl) {
