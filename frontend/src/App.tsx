@@ -1,12 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { formatDraftAsMarkdown } from './markdown'
+import { SAMPLE_DRAFT, SAMPLE_REPORT_TEXT } from './sampleDraft'
 import type { DraftBugReportResponse } from './types'
+
+type DraftSource = 'sample' | 'ai'
 
 export default function App() {
   const [reportText, setReportText] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [draft, setDraft] = useState<DraftBugReportResponse | null>(null)
+  const [draftSource, setDraftSource] = useState<DraftSource | null>(null)
   const [copied, setCopied] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
@@ -52,6 +56,7 @@ export default function App() {
 
       const data: DraftBugReportResponse = await response.json()
       setDraft(data)
+      setDraftSource('ai')
       setCopied(false)
       setExportError(null)
     } catch (err) {
@@ -64,6 +69,18 @@ export default function App() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     void requestDraft()
+  }
+
+  function handleTrySample() {
+    setReportText(SAMPLE_REPORT_TEXT)
+    setDraft({
+      ...SAMPLE_DRAFT,
+      missingQuestions: [...SAMPLE_DRAFT.missingQuestions],
+    })
+    setDraftSource('sample')
+    setError(null)
+    setCopied(false)
+    setExportError(null)
   }
 
   function updateDraft(patch: Partial<DraftBugReportResponse>) {
@@ -139,6 +156,14 @@ export default function App() {
             />
             <div className="actions">
               <button
+                type="button"
+                className="button-secondary"
+                onClick={handleTrySample}
+                disabled={isLoading}
+              >
+                Try sample
+              </button>
+              <button
                 type="submit"
                 className="button-primary"
                 disabled={isBlank || isLoading}
@@ -170,7 +195,9 @@ export default function App() {
           <section className="card" aria-label="Generated ticket draft">
             <div className="draft-header">
               <h2>Ticket Draft</h2>
-              <span className="badge">AI-generated draft</span>
+              <span className="badge">
+                {draftSource === 'sample' ? 'Sample draft' : 'AI-generated draft'}
+              </span>
             </div>
 
             <div className="stack">

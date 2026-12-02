@@ -1,18 +1,38 @@
 # Planora AI Bug Report Assistant
 
-Turns rough bug reports into editable issue drafts and asks for missing details.
+Turns rough bug reports—including vague or mixed Tamil-English notes—into structured, editable English issue drafts with targeted follow-up questions and one-click Markdown export.
 
-> **Milestone 2 scope:** Generates structured English ticket drafts using the OpenAI API (including for mixed Tamil-English reports). Persistence and Planora integration come in later milestones.
+## Project Overview
+
+- **Frontend (`frontend/`)**: React + TypeScript + Vite UI with an offline **Try sample** mode, live **Generate Draft** flow, editable ticket fields, and **Copy Markdown** / **Download .md** (`bug-report.md`) export.
+- **Backend (`backend/`)**: Spring Boot service exposing `POST /api/bug-reports/draft` backed by the OpenAI Structured Outputs API (`json_schema`).
+- **Evaluation (`eval/`)**: 15 synthetic bug reports (`eval/cases.json`), a guarded runner script (`eval/run-eval.mjs`), and a manual scoring checklist (`eval/REVIEW_CHECKLIST.md`).
 
 ## Prerequisites
 
-- **Java 21** (for the Spring Boot backend; Maven Wrapper is included in `backend/`)
-- **Node.js 18+** and **npm** (for the React + Vite frontend)
-- An **OpenAI API key**
+- **Node.js 18+** and **npm** (required for both demo mode and live mode)
+- **Java 21** (required only for running the Spring Boot backend)
+- An **OpenAI API key** (required only for live AI generation)
 
-## Environment Setup
+## Quick Demo (No Backend or API Key Needed)
 
-Set the backend environment variables before starting the Spring Boot server (never commit secrets or place them in `frontend/`):
+1. Start only the frontend:
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+2. Open `http://localhost:5173` in your browser.
+3. Click **Try sample** to load a realistic sample bug report and its prewritten **Sample draft** locally without calling the backend.
+4. Edit **Title**, **Actual Behaviour**, or **Expected Behaviour**, then click **Copy Markdown** or **Download .md** to export `bug-report.md`.
+
+## Live AI Generation (Two Terminals)
+
+### 1. Set Backend Environment Variables
+
+Never commit secrets or place them in `frontend/`:
 
 ```bash
 export OPENAI_API_KEY="your-openai-api-key"
@@ -22,16 +42,16 @@ export OPENAI_MODEL="gpt-4o-mini"
 - `OPENAI_API_KEY` (required): OpenAI API key used by the backend.
 - `OPENAI_MODEL` (optional, defaults to `gpt-4o-mini`): OpenAI model supporting Structured Outputs (`json_schema`).
 
-## Running Locally (Two Terminals)
+### 2. Start Backend and Frontend
 
-### Terminal 1 — Backend (`http://localhost:8080`)
+**Terminal 1 — Backend (`http://localhost:8080`)**
 
 ```bash
 cd backend
 ./mvnw spring-boot:run
 ```
 
-### Terminal 2 — Frontend (`http://localhost:5173`)
+**Terminal 2 — Frontend (`http://localhost:5173`)**
 
 ```bash
 cd frontend
@@ -39,21 +59,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser. Vite proxies `/api/*` requests to `http://localhost:8080`.
-
-## Sample Reports
-
-Detailed report:
-
-```text
-Moved a task to In Progress on the Kanban board, refreshed the page, and it jumped back to To Do.
-```
-
-Vague or mixed Tamil-English report:
-
-```text
-Board work aagala
-```
+Open `http://localhost:5173`, paste a rough bug report (e.g., `Board work aagala`), and click **Generate Draft** to see the **AI-generated draft**. Vite proxies `/api/*` requests to `http://localhost:8080`.
 
 ## API Endpoint
 
@@ -89,7 +95,7 @@ The task should stay in In Progress after refreshing.
 
 An evaluation suite of 15 synthetic bug reports (detailed, vague, and mixed Tamil-English across web, mobile, and backend) lives in `eval/cases.json`.
 
-1. Start the backend with `OPENAI_API_KEY` set (see **Running Locally** above).
+1. Start the backend with `OPENAI_API_KEY` set.
 2. Run the evaluation script with the explicit `--run` flag (required so paid provider calls are never triggered accidentally):
 
    ```bash
