@@ -154,103 +154,64 @@ export function ComparePage({
         </section>
       ) : (
         <>
-          <section className="compare-cards-grid" aria-label="Compared repositories">
-            {slots.map((slot) => {
-              const data = slot.data
-              const complexity = data?.complexity ?? null
-              const isBaseline = baselineSlot?.id === slot.id
-              const overallComparison =
-                data && baselineSlot && !isBaseline
-                  ? compareOverallScores(complexity, baselineSlot.data.complexity)
-                  : null
-
-              return (
-                <article key={slot.id} className="card compare-slot-card">
-                  <div className="draft-header">
-                    <div>
-                      <h2 className="compare-repo-title">
+          <section className="card" aria-label="Compared repositories">
+            <h2 className="section-heading">Snapshots ({slots.length}/3)</h2>
+            <ul className="compare-status-list">
+              {slots.map((slot) => {
+                const data = slot.data
+                const complexity = data?.complexity ?? null
+                const isBaseline = baselineSlot?.id === slot.id
+                const overallComparison =
+                  data && baselineSlot && !isBaseline
+                    ? compareOverallScores(complexity, baselineSlot.data.complexity)
+                    : null
+                return (
+                  <li key={slot.id} className="compare-status-item">
+                    <div className="compare-status-main">
+                      <h3 className="compare-repo-title">
                         {data ? data.repository : slot.repoUrl || 'Repository'}
-                      </h2>
+                      </h3>
                       {data && (
-                        <p className="subtitle repo-name">
-                          Commit <code>{data.shortSha}</code> ·{' '}
-                          {complexity ? `Rubric ${complexity.scoringVersion}` : 'No rubric'}
-                        </p>
+                        <span className="compare-status-meta">
+                          <code>{data.shortSha}</code>
+                          {complexity ? ` · ${complexity.scoringVersion}` : ''}
+                          {complexity?.provisional && (
+                            <>
+                              {' '}
+                              <span className="badge badge-partial">
+                                Provisional ({complexity.measuredWeightCoverage}% coverage)
+                              </span>
+                            </>
+                          )}
+                        </span>
+                      )}
+                      {overallComparison && !overallComparison.comparable && overallComparison.reason && (
+                        <span className="compare-incomparable-note">{overallComparison.reason}</span>
+                      )}
+                      {slot.status === 'loading' && (
+                        <span className="compare-status-meta">Analyzing repository snapshot...</span>
+                      )}
+                      {slot.status === 'error' && (
+                        <div className="error-banner" role="alert">
+                          <div>
+                            <strong>Analysis failed</strong>
+                            <p>{slot.error}</p>
+                          </div>
+                          <button
+                            type="button"
+                            className="button-retry"
+                            onClick={() => onRetrySlot(slot.id)}
+                          >
+                            Retry
+                          </button>
+                        </div>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      className="button-secondary button-compact"
-                      onClick={() => onRemoveSlot(slot.id)}
-                    >
-                      Remove
-                    </button>
-                  </div>
-
-                  {slot.status === 'loading' && (
-                    <p className="subtitle">Analyzing repository snapshot...</p>
-                  )}
-
-                  {slot.status === 'error' && (
-                    <div className="error-banner" role="alert">
-                      <div>
-                        <strong>Analysis failed</strong>
-                        <p>{slot.error}</p>
-                      </div>
-                      <button
-                        type="button"
-                        className="button-retry"
-                        onClick={() => onRetrySlot(slot.id)}
-                      >
-                        Retry
-                      </button>
-                    </div>
-                  )}
-
-                  {slot.status === 'success' && data && (
-                    <div className="stack">
-                      <div className="score-box">
-                        <span className="preview-label">Overall Score</span>
-                        <p className="score-value">
-                          {complexity?.overallScore !== null && complexity?.overallScore !== undefined ? (
-                            <>
-                              {complexity.overallScore}
-                              <span className="score-max"> / 100</span>
-                            </>
-                          ) : (
-                            <span className="score-max">Not measured</span>
-                          )}
-                        </p>
-                        <div className="stack-pills">
-                          {complexity?.difficultyBand && (
-                            <span className="badge">{complexity.difficultyBand}</span>
-                          )}
-                          {complexity?.provisional && (
-                            <span className="badge badge-partial">
-                              Provisional ({complexity.measuredWeightCoverage}% coverage)
-                            </span>
-                          )}
-                          {complexity && !complexity.provisional && (
-                            <span className="badge badge-muted">
-                              {complexity.measuredWeightCoverage}% coverage
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {isBaseline ? (
-                        <span className="badge">Baseline</span>
-                      ) : (
-                        <div className="compare-delta-box">
-                          {overallComparison?.comparable ? (
-                            <p className="delta-highlight">
-                              Overall vs baseline: <strong>{overallComparison.deltaText}</strong>
-                            </p>
-                          ) : (
-                            <p className="demo-note snapshot-note">
-                              {overallComparison?.reason}
-                            </p>
-                          )}
+                    <div className="compare-status-actions">
+                      {slot.status === 'success' && data && (
+                        isBaseline ? (
+                          <span className="badge">Baseline</span>
+                        ) : (
                           <button
                             type="button"
                             className="button-secondary button-compact"
@@ -258,32 +219,144 @@ export function ComparePage({
                           >
                             Set as baseline
                           </button>
-                        </div>
+                        )
                       )}
+                      <button
+                        type="button"
+                        className="button-secondary button-compact"
+                        onClick={() => onRemoveSlot(slot.id)}
+                      >
+                        Remove
+                      </button>
                     </div>
-                  )}
-                </article>
-              )
-            })}
+                  </li>
+                )
+              })}
+            </ul>
           </section>
 
           {successfulSlots.length > 0 && (
             <section className="card" aria-label="Category comparison">
-              <h2 className="section-heading">Category Comparison</h2>
+              <h2 className="section-heading">Side-by-Side Comparison</h2>
               <div className="table-scroll">
                 <table className="compare-table">
                   <thead>
                     <tr>
-                      <th>Category</th>
-                      {successfulSlots.map((slot) => (
-                        <th key={slot.id}>
-                          {slot.data.repository}
-                          {baselineSlot?.id === slot.id ? ' (Baseline)' : ''}
-                        </th>
-                      ))}
+                      <th>Metric / Category</th>
+                      {successfulSlots.map((slot) => {
+                        const isBaseline = baselineSlot?.id === slot.id
+                        return (
+                          <th
+                            key={slot.id}
+                            className={isBaseline ? 'compare-col-baseline' : undefined}
+                          >
+                            <div className="compare-th-content">
+                              <span>{slot.data.repository}</span>
+                              {isBaseline && <span className="badge">Baseline</span>}
+                            </div>
+                          </th>
+                        )
+                      })}
                     </tr>
                   </thead>
                   <tbody>
+                    <tr>
+                      <td>
+                        <strong>Snapshot</strong>
+                      </td>
+                      {successfulSlots.map((slot) => {
+                        const isBaseline = baselineSlot?.id === slot.id
+                        return (
+                          <td
+                            key={slot.id}
+                            className={isBaseline ? 'compare-col-baseline' : undefined}
+                          >
+                            <code>{slot.data.shortSha}</code> ·{' '}
+                            {slot.data.complexity ? slot.data.complexity.scoringVersion : 'No rubric'}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                    <tr>
+                      <td>
+                        <strong>Overall Score</strong>
+                      </td>
+                      {successfulSlots.map((slot) => {
+                        const complexity = slot.data.complexity ?? null
+                        const isBaseline = baselineSlot?.id === slot.id
+                        const overallComparison =
+                          baselineSlot && !isBaseline
+                            ? compareOverallScores(complexity, baselineSlot.data.complexity)
+                            : null
+                        return (
+                          <td
+                            key={slot.id}
+                            className={isBaseline ? 'compare-col-baseline' : undefined}
+                          >
+                            <div className="compare-cell-score">
+                              {complexity?.overallScore !== null && complexity?.overallScore !== undefined ? (
+                                <strong>{complexity.overallScore} / 100</strong>
+                              ) : (
+                                <span>Not measured</span>
+                              )}
+                              {overallComparison?.comparable && overallComparison.deltaText && (
+                                <span className="compare-delta-pill">{overallComparison.deltaText}</span>
+                              )}
+                            </div>
+                            {overallComparison && !overallComparison.comparable && overallComparison.reason && (
+                              <p className="compare-incomparable-note">{overallComparison.reason}</p>
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                    <tr>
+                      <td>
+                        <strong>Difficulty Band</strong>
+                      </td>
+                      {successfulSlots.map((slot) => {
+                        const complexity = slot.data.complexity ?? null
+                        const isBaseline = baselineSlot?.id === slot.id
+                        return (
+                          <td
+                            key={slot.id}
+                            className={isBaseline ? 'compare-col-baseline' : undefined}
+                          >
+                            {complexity?.difficultyBand ? (
+                              <span className="badge">{complexity.difficultyBand}</span>
+                            ) : (
+                              <span>Not measured</span>
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                    <tr>
+                      <td>
+                        <strong>Weight Coverage</strong>
+                      </td>
+                      {successfulSlots.map((slot) => {
+                        const complexity = slot.data.complexity ?? null
+                        const isBaseline = baselineSlot?.id === slot.id
+                        return (
+                          <td
+                            key={slot.id}
+                            className={isBaseline ? 'compare-col-baseline' : undefined}
+                          >
+                            {complexity ? (
+                              <div className="stack-pills">
+                                <span className="compare-mono">{complexity.measuredWeightCoverage}%</span>
+                                {complexity.provisional && (
+                                  <span className="badge badge-partial">Provisional</span>
+                                )}
+                              </div>
+                            ) : (
+                              <span>Not measured</span>
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
                     {CATEGORY_ORDER.map((catMeta) => {
                       const baselineCategory = baselineSlot?.data.complexity?.categories.find(
                         (c) => c.id === catMeta.id,
@@ -295,6 +368,7 @@ export function ComparePage({
                             <div className="compare-weight">{catMeta.weight}% weight</div>
                           </td>
                           {successfulSlots.map((slot) => {
+                            const isBaseline = baselineSlot?.id === slot.id
                             const cat = slot.data.complexity?.categories.find(
                               (c) => c.id === catMeta.id,
                             )
@@ -305,7 +379,10 @@ export function ComparePage({
                                 : null
 
                             return (
-                              <td key={slot.id}>
+                              <td
+                                key={slot.id}
+                                className={isBaseline ? 'compare-col-baseline' : undefined}
+                              >
                                 <div className="compare-cell-score">
                                   {isMeasured ? `${cat.score} / 100` : 'Not measured'}
                                   {delta && <span className="compare-delta-pill">{delta}</span>}

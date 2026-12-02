@@ -67,19 +67,19 @@ export function HomePage({
 
           <div className="actions home-actions">
             <button
+              type="submit"
+              className="button-primary"
+              disabled={!canAnalyze}
+            >
+              {isInspecting ? 'Analyzing...' : 'Analyze'}
+            </button>
+            <button
               type="button"
-              className={isDemoMode ? 'button-primary' : 'button-secondary'}
+              className="button-secondary"
               onClick={onTrySample}
               disabled={isInspecting}
             >
               Try sample
-            </button>
-            <button
-              type="submit"
-              className={isDemoMode ? 'button-secondary' : 'button-primary'}
-              disabled={!canAnalyze}
-            >
-              {isInspecting ? 'Analyzing...' : 'Analyze'}
             </button>
           </div>
 
@@ -102,16 +102,11 @@ export function HomePage({
             </div>
           </div>
         )}
-      </section>
 
-      <section className="card shortcut-card" aria-label="Developer tools">
-        <div className="shortcut-content">
-          <div>
-            <h2>AI Bug Assistant</h2>
-            <p className="subtitle">
-              Turn rough or mixed Tamil-English bug reports into structured, editable drafts with Markdown export.
-            </p>
-          </div>
+        <div className="shortcut-row" aria-label="Developer tools">
+          <p className="shortcut-row-text">
+            <strong>AI Bug Assistant</strong> — Turn rough or mixed Tamil-English bug reports into structured Markdown drafts.
+          </p>
           <a
             href="/bug-assistant"
             className="button-secondary link-button"

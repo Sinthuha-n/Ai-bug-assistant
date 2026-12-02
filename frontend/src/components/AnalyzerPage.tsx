@@ -169,6 +169,52 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
       liveCategories[0] ??
       null
 
+    const renderLiveCategoryDetails = (category: NonNullable<typeof selectedLiveCategory>) => (
+      <>
+        <div className="draft-header">
+          <h2>{category.name}</h2>
+          <span className="badge">
+            {category.status === 'MEASURED' && category.score !== null
+              ? `${category.score} / 100`
+              : 'Not measured'}
+          </span>
+        </div>
+
+        <p className="subtitle">{category.explanation}</p>
+
+        <div className="evidence-list">
+          <div className="evidence-group">
+            <div className="evidence-header">
+              <strong>Measured Inputs</strong>
+              <span className="evidence-count">Weight {category.weight}%</span>
+            </div>
+            <ul className="evidence-paths">
+              {Object.entries(category.inputs).map(([key, val]) => (
+                <li key={key}>
+                  <code>{key}</code>: {String(val)}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {category.evidencePaths.length > 0 && (
+            <div className="evidence-group">
+              <div className="evidence-header">
+                <strong>Supporting Files</strong>
+              </div>
+              <ul className="evidence-paths">
+                {category.evidencePaths.map((filePath) => (
+                  <li key={filePath}>
+                    <code>{filePath}</code>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </>
+    )
+
     return (
       <div className="layout">
         <section className="card" aria-label="Live repository snapshot">
@@ -180,11 +226,21 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
                 <code title={inspectedRepo.commitSha}>{inspectedRepo.shortSha}</code>
               </p>
             </div>
-            <span className="badge">Live snapshot</span>
+            <div className="stack-pills">
+              <span className="badge">Live snapshot</span>
+              {complexity?.difficultyBand && (
+                <span className="badge">{complexity.difficultyBand}</span>
+              )}
+              {complexity?.provisional && (
+                <span className="badge badge-partial">
+                  Provisional ({complexity.measuredWeightCoverage}% coverage)
+                </span>
+              )}
+            </div>
           </div>
 
           {complexity ? (
-            <div className="analyzer-overview">
+            <div className="analyzer-summary-bar">
               <div className="score-box">
                 <span className="preview-label">Overall Score</span>
                 <p className="score-value">
@@ -197,16 +253,6 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
                     <span className="score-max">Not measured</span>
                   )}
                 </p>
-                <div className="stack-pills">
-                  {complexity.difficultyBand && (
-                    <span className="badge">{complexity.difficultyBand}</span>
-                  )}
-                  {complexity.provisional && (
-                    <span className="badge badge-partial">
-                      Provisional ({complexity.measuredWeightCoverage}% coverage)
-                    </span>
-                  )}
-                </div>
               </div>
 
               <div className="stack-box">
@@ -274,7 +320,7 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
         </section>
 
         {complexity && liveCategories.length > 0 && selectedLiveCategory && (
-          <div className="analyzer-grid">
+          <div className="analyzer-split">
             <section className="card" aria-label="Complexity categories">
               <h2 className="section-heading">Complexity Categories</h2>
               <div className="category-list" role="list">
@@ -282,75 +328,41 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
                   const isSelected = category.id === selectedLiveCategory.id
                   const isMeasured = category.status === 'MEASURED' && category.score !== null
                   return (
-                    <button
-                      key={category.id}
-                      type="button"
-                      className={`category-item ${isSelected ? 'category-item-selected' : ''}`}
-                      aria-pressed={isSelected}
-                      onClick={() => setSelectedLiveCategoryId(category.id)}
-                    >
-                      <div className="category-row">
-                        <span className="category-name">
-                          {category.name} ({category.weight}%)
-                        </span>
-                        <span className="category-score">
-                          {isMeasured ? `${category.score} / 100` : 'Not measured'}
-                        </span>
-                      </div>
-                      <div className="bar-track" aria-hidden="true">
-                        <div
-                          className={`bar-fill ${!isMeasured ? 'bar-fill-muted' : ''}`}
-                          style={{ width: isMeasured ? `${category.score}%` : '0%' }}
-                        />
-                      </div>
-                    </button>
+                    <div key={category.id} className="category-wrapper">
+                      <button
+                        type="button"
+                        className={`category-item ${isSelected ? 'category-item-selected' : ''}`}
+                        aria-pressed={isSelected}
+                        onClick={() => setSelectedLiveCategoryId(category.id)}
+                      >
+                        <div className="category-row">
+                          <span className="category-name">
+                            {category.name} ({category.weight}%)
+                          </span>
+                          <span className="category-score">
+                            {isMeasured ? `${category.score} / 100` : 'Not measured'}
+                          </span>
+                        </div>
+                        <div className="bar-track" aria-hidden="true">
+                          <div
+                            className={`bar-fill ${!isMeasured ? 'bar-fill-muted' : ''}`}
+                            style={{ width: isMeasured ? `${category.score}%` : '0%' }}
+                          />
+                        </div>
+                      </button>
+                      {isSelected && (
+                        <div className="mobile-inline-evidence" aria-hidden="true">
+                          {renderLiveCategoryDetails(category)}
+                        </div>
+                      )}
+                    </div>
                   )
                 })}
               </div>
             </section>
 
-            <section className="card" aria-label="Category scoring details">
-              <div className="draft-header">
-                <h2>{selectedLiveCategory.name}</h2>
-                <span className="badge">
-                  {selectedLiveCategory.status === 'MEASURED' && selectedLiveCategory.score !== null
-                    ? `${selectedLiveCategory.score} / 100`
-                    : 'Not measured'}
-                </span>
-              </div>
-
-              <p className="subtitle">{selectedLiveCategory.explanation}</p>
-
-              <div className="evidence-list">
-                <div className="evidence-group">
-                  <div className="evidence-header">
-                    <strong>Measured Inputs</strong>
-                    <span className="evidence-count">Weight {selectedLiveCategory.weight}%</span>
-                  </div>
-                  <ul className="evidence-paths">
-                    {Object.entries(selectedLiveCategory.inputs).map(([key, val]) => (
-                      <li key={key}>
-                        <code>{key}</code>: {String(val)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {selectedLiveCategory.evidencePaths.length > 0 && (
-                  <div className="evidence-group">
-                    <div className="evidence-header">
-                      <strong>Supporting Files</strong>
-                    </div>
-                    <ul className="evidence-paths">
-                      {selectedLiveCategory.evidencePaths.map((filePath) => (
-                        <li key={filePath}>
-                          <code>{filePath}</code>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
+            <section className="card desktop-evidence-panel" aria-label="Category scoring details">
+              {renderLiveCategoryDetails(selectedLiveCategory)}
             </section>
           </div>
         )}
@@ -450,25 +462,66 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
     SAMPLE_ANALYSIS.categories.find((cat) => cat.id === selectedCategoryId) ??
     SAMPLE_ANALYSIS.categories[0]
 
+  const renderSampleCategoryDetails = (category: typeof selectedCategory) => (
+    <>
+      <div className="draft-header">
+        <h2>{category.name}</h2>
+        <span className="badge">
+          {category.status === 'not_measured'
+            ? 'Not measured'
+            : `${category.score} / 100`}
+        </span>
+      </div>
+
+      <p className="subtitle">{category.summary}</p>
+
+      {category.observedSignal && (
+        <p className="observed-callout">{category.observedSignal}</p>
+      )}
+
+      <div className="evidence-list">
+        {category.evidence.map((item) => (
+          <div key={item.label} className="evidence-group">
+            <div className="evidence-header">
+              <strong>{item.label}</strong>
+              <span className="evidence-count">{item.count}</span>
+            </div>
+            <ul className="evidence-paths">
+              {item.paths.map((filePath) => (
+                <li key={filePath}>
+                  <code>{filePath}</code>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+
   return (
     <div className="layout">
       <section className="card">
         <div className="draft-header">
           <div>
             <h1>Project Complexity Analysis</h1>
-            <p className="subtitle repo-name">{SAMPLE_ANALYSIS.repository}</p>
+            <p className="subtitle repo-name">
+              {SAMPLE_ANALYSIS.repository} · Branch <code>main</code> · Commit <code>sample</code>
+            </p>
           </div>
-          <span className="badge">Sample analysis</span>
+          <div className="stack-pills">
+            <span className="badge">Sample analysis</span>
+            <span className="badge badge-band">{SAMPLE_ANALYSIS.difficultyBand}</span>
+          </div>
         </div>
 
-        <div className="analyzer-overview">
+        <div className="analyzer-summary-bar">
           <div className="score-box">
             <span className="preview-label">Overall Score</span>
             <p className="score-value">
               {SAMPLE_ANALYSIS.overallScore}
               <span className="score-max"> / 100</span>
             </p>
-            <span className="badge badge-band">{SAMPLE_ANALYSIS.difficultyBand}</span>
           </div>
 
           <div className="stack-box">
@@ -484,83 +537,58 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
         </div>
       </section>
 
-      <div className="analyzer-grid">
+      <div className="analyzer-split">
         <section className="card" aria-label="Complexity categories">
           <h2 className="section-heading">Categories</h2>
           <div className="category-list" role="list">
             {SAMPLE_ANALYSIS.categories.map((category) => {
               const isSelected = category.id === selectedCategory.id
               return (
-                <button
-                  key={category.id}
-                  type="button"
-                  className={`category-item ${isSelected ? 'category-item-selected' : ''}`}
-                  aria-pressed={isSelected}
-                  onClick={() => setSelectedCategoryId(category.id)}
-                >
-                  <div className="category-row">
-                    <span className="category-name">{category.name}</span>
-                    <span className="category-score">
-                      {category.status === 'not_measured'
-                        ? 'Not measured'
-                        : `${category.score} / 100`}
-                    </span>
-                  </div>
-                  <div className="bar-track" aria-hidden="true">
-                    <div
-                      className={`bar-fill ${
-                        category.status === 'not_measured' ? 'bar-fill-muted' : ''
-                      }`}
-                      style={{
-                        width:
-                          category.status === 'not_measured' || category.score === null
-                            ? '0%'
-                            : `${category.score}%`,
-                      }}
-                    />
-                  </div>
-                  {category.observedSignal && (
-                    <span className="signal-tag">{category.observedSignal}</span>
+                <div key={category.id} className="category-wrapper">
+                  <button
+                    type="button"
+                    className={`category-item ${isSelected ? 'category-item-selected' : ''}`}
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedCategoryId(category.id)}
+                  >
+                    <div className="category-row">
+                      <span className="category-name">{category.name}</span>
+                      <span className="category-score">
+                        {category.status === 'not_measured'
+                          ? 'Not measured'
+                          : `${category.score} / 100`}
+                      </span>
+                    </div>
+                    <div className="bar-track" aria-hidden="true">
+                      <div
+                        className={`bar-fill ${
+                          category.status === 'not_measured' ? 'bar-fill-muted' : ''
+                        }`}
+                        style={{
+                          width:
+                            category.status === 'not_measured' || category.score === null
+                              ? '0%'
+                              : `${category.score}%`,
+                        }}
+                      />
+                    </div>
+                    {category.observedSignal && (
+                      <span className="signal-tag">{category.observedSignal}</span>
+                    )}
+                  </button>
+                  {isSelected && (
+                    <div className="mobile-inline-evidence" aria-hidden="true">
+                      {renderSampleCategoryDetails(category)}
+                    </div>
                   )}
-                </button>
+                </div>
               )
             })}
           </div>
         </section>
 
-        <section className="card" aria-label="Category evidence">
-          <div className="draft-header">
-            <h2>{selectedCategory.name}</h2>
-            <span className="badge">
-              {selectedCategory.status === 'not_measured'
-                ? 'Not measured'
-                : `${selectedCategory.score} / 100`}
-            </span>
-          </div>
-
-          <p className="subtitle">{selectedCategory.summary}</p>
-
-          {selectedCategory.observedSignal && (
-            <p className="observed-callout">{selectedCategory.observedSignal}</p>
-          )}
-
-          <div className="evidence-list">
-            {selectedCategory.evidence.map((item) => (
-              <div key={item.label} className="evidence-group">
-                <div className="evidence-header">
-                  <strong>{item.label}</strong>
-                  <span className="evidence-count">{item.count}</span>
-                </div>
-                <ul className="evidence-paths">
-                  {item.paths.map((filePath) => (
-                    <li key={filePath}>
-                      <code>{filePath}</code>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+        <section className="card desktop-evidence-panel" aria-label="Category evidence">
+          {renderSampleCategoryDetails(selectedCategory)}
         </section>
       </div>
 
