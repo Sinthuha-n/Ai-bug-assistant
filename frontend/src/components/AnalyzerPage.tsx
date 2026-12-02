@@ -5,6 +5,7 @@ import type { MetricStatus, RepositoryInspectResponse } from '../types'
 interface AnalyzerPageProps {
   inspectedRepo?: RepositoryInspectResponse | null
   onShowSample?: () => void
+  onAddToCompare?: () => void
 }
 
 function formatMetricStatus(status: MetricStatus): string {
@@ -30,7 +31,7 @@ function formatBytes(size: number | null): string {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function AnalyzerPage({ inspectedRepo, onShowSample }: AnalyzerPageProps) {
+export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: AnalyzerPageProps) {
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     SAMPLE_ANALYSIS.categories[0].id,
   )
@@ -124,15 +125,26 @@ export function AnalyzerPage({ inspectedRepo, onShowSample }: AnalyzerPageProps)
             </div>
           )}
 
-          {onShowSample && (
+          {(onShowSample || onAddToCompare) && (
             <div className="snapshot-actions">
-              <button
-                type="button"
-                className="button-secondary"
-                onClick={onShowSample}
-              >
-                View sample analysis
-              </button>
+              {onAddToCompare && (
+                <button
+                  type="button"
+                  className="button-primary"
+                  onClick={onAddToCompare}
+                >
+                  Add to Compare
+                </button>
+              )}
+              {onShowSample && (
+                <button
+                  type="button"
+                  className="button-secondary"
+                  onClick={onShowSample}
+                >
+                  View sample analysis
+                </button>
+              )}
             </div>
           )}
         </section>

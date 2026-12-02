@@ -2,9 +2,10 @@ import { useEffect, useState, type MouseEvent } from 'react'
 import { readAuthSessionFromCallbackOrStorage } from './auth'
 import { AnalyzerPage } from './components/AnalyzerPage'
 import { BugAssistantPage, type BugAssistantProps } from './components/BugAssistantPage'
-import { ComparePage } from './components/ComparePage'
+import { ComparePage, type CompareSlot } from './components/ComparePage'
 import { HomePage } from './components/HomePage'
 import { normalizeRoute, type ToolkitRoute } from './router'
+import { SAMPLE_COMPARISON_SNAPSHOTS } from './sampleComparison'
 import type { RepositoryInspectResponse } from './types'
 
 const NAV_ITEMS: Array<{ route: ToolkitRoute; label: string }> = [
@@ -30,6 +31,8 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
   const [isInspecting, setIsInspecting] = useState(false)
   const [inspectError, setInspectError] = useState<string | null>(null)
   const [inspectedRepo, setInspectedRepo] = useState<RepositoryInspectResponse | null>(null)
+  const [compareSlots, setCompareSlots] = useState<CompareSlot[]>([])
+  const [baselineId, setBaselineId] = useState<string | null>(null)
 
   useEffect(() => {
     const handlePopState = () => {
@@ -58,14 +61,7 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
     navigate('/analyzer')
   }
 
-  async function handleAnalyzeRepository() {
-    if (isDemoMode || isInspecting || !repoUrl.trim()) {
-      return
-    }
-
-    setIsInspecting(true)
-    setInspectError(null)
-
+  async function fetchRepositorySnapshot(targetUrl: string): Promise<RepositoryInspectResponse> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     }
@@ -83,27 +79,38 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
       ? `${apiBaseUrl.replace(/\/$/, '')}/api/repositories/inspect`
       : '/api/repositories/inspect'
 
-    try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ repositoryUrl: repoUrl.trim() }),
-      })
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ repositoryUrl: targetUrl }),
+    })
 
-      if (!response.ok) {
-        let message = `Request failed with status ${response.status}.`
-        try {
-          const errorBody = await response.json()
-          if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
-            message = errorBody.message
-          }
-        } catch {
-          // Ignore non-JSON error responses and keep status-based message.
+    if (!response.ok) {
+      let message = `Request failed with status ${response.status}.`
+      try {
+        const errorBody = await response.json()
+        if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
+          message = errorBody.message
         }
-        throw new Error(message)
+      } catch {
+        // Ignore non-JSON error responses and keep status-based message.
       }
+      throw new Error(message)
+    }
 
-      const data: RepositoryInspectResponse = await response.json()
+    return (await response.json()) as RepositoryInspectResponse
+  }
+
+  async function handleAnalyzeRepository() {
+    if (isDemoMode || isInspecting || !repoUrl.trim()) {
+      return
+    }
+
+    setIsInspecting(true)
+    setInspectError(null)
+
+    try {
+      const data = await fetchRepositorySnapshot(repoUrl.trim())
       setInspectedRepo(data)
       navigate('/analyzer')
     } catch (err) {
@@ -113,6 +120,111 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
     } finally {
       setIsInspecting(false)
     }
+  }
+
+  async function runCompareFetch(slotId: string, targetUrl: string) {
+    try {
+      const data = await fetchRepositorySnapshot(targetUrl)
+      setCompareSlots((prev) =>
+        prev.map((slot) =>
+          slot.id === slotId ? { ...slot, status: 'success', error: null, data } : slot,
+        ),
+      )
+      setBaselineId((prev) => prev ?? slotId)
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to inspect repository. Please try again.'
+      setCompareSlots((prev) =>
+        prev.map((slot) =>
+          slot.id === slotId ? { ...slot, status: 'error', error: message } : slot,
+        ),
+      )
+    }
+  }
+
+  function handleAddCompareUrl(targetUrl: string) {
+    if (isDemoMode || compareSlots.length >= 3) {
+      return
+    }
+    const slotId = `live-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    setCompareSlots((prev) => [
+      ...prev,
+      {
+        id: slotId,
+        source: 'live',
+        repoUrl: targetUrl,
+        status: 'loading',
+        error: null,
+        data: null,
+      },
+    ])
+    void runCompareFetch(slotId, targetUrl)
+  }
+
+  function handleRetryCompareSlot(slotId: string) {
+    const target = compareSlots.find((s) => s.id === slotId)
+    if (!target || target.source !== 'live') {
+      return
+    }
+    setCompareSlots((prev) =>
+      prev.map((slot) =>
+        slot.id === slotId ? { ...slot, status: 'loading', error: null } : slot,
+      ),
+    )
+    void runCompareFetch(slotId, target.repoUrl)
+  }
+
+  function handleRemoveCompareSlot(slotId: string) {
+    setCompareSlots((prev) => {
+      const next = prev.filter((s) => s.id !== slotId)
+      if (baselineId === slotId) {
+        const nextSuccess = next.find((s) => s.status === 'success')
+        setBaselineId(nextSuccess ? nextSuccess.id : null)
+      }
+      return next
+    })
+  }
+
+  function handleUseAnalyzerSnapshot() {
+    if (!inspectedRepo || compareSlots.length >= 3) {
+      return
+    }
+    const alreadyPresent = compareSlots.some(
+      (slot) =>
+        slot.data?.repository === inspectedRepo.repository &&
+        slot.data?.commitSha === inspectedRepo.commitSha,
+    )
+    if (alreadyPresent) {
+      navigate('/compare')
+      return
+    }
+    const slotId = `analyzer-${Date.now()}`
+    setCompareSlots((prev) => [
+      ...prev,
+      {
+        id: slotId,
+        source: 'live',
+        repoUrl: `https://github.com/${inspectedRepo.repository}`,
+        status: 'success',
+        error: null,
+        data: inspectedRepo,
+      },
+    ])
+    setBaselineId((prev) => prev ?? slotId)
+    navigate('/compare')
+  }
+
+  function handleTrySampleComparison() {
+    const sampleSlots: CompareSlot[] = SAMPLE_COMPARISON_SNAPSHOTS.map((snapshot, index) => ({
+      id: `sample-${index}`,
+      source: 'sample',
+      repoUrl: `https://github.com/${snapshot.repository}`,
+      status: 'success',
+      error: null,
+      data: snapshot,
+    }))
+    setCompareSlots(sampleSlots)
+    setBaselineId(sampleSlots[0].id)
   }
 
   return (
@@ -167,9 +279,24 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
           <AnalyzerPage
             inspectedRepo={inspectedRepo}
             onShowSample={() => setInspectedRepo(null)}
+            onAddToCompare={inspectedRepo ? handleUseAnalyzerSnapshot : undefined}
           />
         )}
-        {route === '/compare' && <ComparePage onNavigate={navigate} />}
+        {route === '/compare' && (
+          <ComparePage
+            slots={compareSlots}
+            baselineId={baselineId}
+            isDemoMode={isDemoMode}
+            hasAnalyzerSnapshot={inspectedRepo !== null}
+            onSelectBaseline={setBaselineId}
+            onAddRepositoryUrl={handleAddCompareUrl}
+            onRetrySlot={handleRetryCompareSlot}
+            onRemoveSlot={handleRemoveCompareSlot}
+            onUseAnalyzerSnapshot={handleUseAnalyzerSnapshot}
+            onTrySampleComparison={handleTrySampleComparison}
+            onNavigate={navigate}
+          />
+        )}
         {route === '/bug-assistant' && <BugAssistantPage {...bugAssistantProps} />}
       </main>
     </div>
