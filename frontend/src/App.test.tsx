@@ -611,10 +611,19 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     render(<App />)
 
     expect(
-      screen.getByRole('heading', { name: 'Software Project Complexity Analyzer' }),
+      screen.getByRole('heading', { name: 'Understand any codebase at a glance' }),
     ).toBeTruthy()
     expect(screen.getByLabelText('GitHub repository URL')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Analyze' }) as HTMLButtonElement).disabled).toBe(true)
+
+    const preview = screen.getByLabelText('Sample analysis preview')
+    expect(preview.textContent).toContain('Sinthuha-n/ai-bug-assistant')
+    expect(preview.textContent).toContain('74')
+    expect(preview.textContent).toContain('Moderate–High')
+    expect(preview.textContent).toContain('Architecture & Modules')
+    expect(screen.getByRole('link', { name: /Explore sample analysis/i })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Compare repositories/i }).getAttribute('href')).toBe('/compare')
+    expect(screen.getByRole('link', { name: /AI Bug Assistant/i }).getAttribute('href')).toBe('/bug-assistant')
 
     const homeNav = screen.getByRole('link', { name: 'Home' })
     expect(homeNav.getAttribute('aria-current')).toBe('page')
