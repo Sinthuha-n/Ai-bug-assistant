@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record OpenAiProperties(
         String apiKey,
         String model,
+        String embeddingModel,
         String baseUrl,
         int timeoutSeconds
 ) {

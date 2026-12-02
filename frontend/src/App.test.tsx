@@ -191,18 +191,34 @@ describe('App Markdown export', () => {
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify(initialDraft), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify(refinedDraft), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      )
+      .mockImplementation((input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        if (url === '/api/bug-reports/draft') {
+          return Promise.resolve(
+            new Response(JSON.stringify(initialDraft), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          )
+        }
+        if (url === '/api/projects') {
+          return Promise.resolve(
+            new Response(JSON.stringify([]), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          )
+        }
+        if (url === '/api/bug-reports/refine') {
+          return Promise.resolve(
+            new Response(JSON.stringify(refinedDraft), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          )
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${url}`))
+      })
 
     render(<App />)
 
@@ -232,8 +248,9 @@ describe('App Markdown export', () => {
     // Editable draft is not overwritten until Apply refined draft is clicked.
     expect(titleInput.value).toBe('Edited title before refine')
 
-    expect(fetchSpy).toHaveBeenCalledTimes(2)
-    const [, refineInit] = fetchSpy.mock.calls[1]
+    const refineCalls = fetchSpy.mock.calls.filter(([url]) => url === '/api/bug-reports/refine')
+    expect(refineCalls).toHaveLength(1)
+    const [, refineInit] = refineCalls[0]
     const sentPayload = JSON.parse(refineInit!.body as string)
     expect(sentPayload.reportText).toBe('Board broke on refresh')
     expect(sentPayload.currentDraft.title).toBe('Edited title before refine')
@@ -265,19 +282,34 @@ describe('App Markdown export', () => {
   })
 
   it('preserves edits and answers when refine fails and hides refinement controls for Sample draft', async () => {
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify(sampleResponse), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ message: 'The AI service timed out.' }), {
-          status: 504,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      )
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url === '/api/bug-reports/draft') {
+        return Promise.resolve(
+          new Response(JSON.stringify(sampleResponse), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+      }
+      if (url === '/api/projects') {
+        return Promise.resolve(
+          new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+      }
+      if (url === '/api/bug-reports/refine') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ message: 'The AI service timed out.' }), {
+            status: 504,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`))
+    })
 
     render(<App />)
 
@@ -304,5 +336,98 @@ describe('App Markdown export', () => {
     // Switching to Try sample hides refinement controls.
     fireEvent.click(screen.getByRole('button', { name: 'Try sample' }))
     expect(screen.queryByRole('button', { name: 'Refine Draft' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Find similar issues' })).toBeNull()
+  })
+
+  it('searches potential duplicates for the edited draft and selected project, and shows empty state', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        if (url === '/api/bug-reports/draft') {
+          return Promise.resolve(
+            new Response(JSON.stringify(sampleResponse), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          )
+        }
+        if (url === '/api/projects') {
+          return Promise.resolve(
+            new Response(JSON.stringify(['planora-web', 'planora-mobile']), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          )
+        }
+        if (url === '/api/issues/similar') {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                searchMode: 'full_text',
+                matches: [
+                  {
+                    projectId: 'planora-web',
+                    issueId: 'WEB-101',
+                    title: 'Kanban card resets on reload',
+                    url: 'https://example.com/issues/WEB-101',
+                    score: 0.82,
+                  },
+                ],
+              }),
+              {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+              },
+            ),
+          )
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${url}`))
+      })
+
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText('Rough Bug Report'), {
+      target: { value: 'Board broke' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Draft' }))
+
+    const titleInput = (await screen.findByLabelText('Title')) as HTMLInputElement
+    fireEvent.change(titleInput, { target: { value: 'Edited Kanban reload bug' } })
+
+    await screen.findByRole('option', { name: 'planora-mobile' })
+    const projectSelect = screen.getByLabelText('Project') as HTMLSelectElement
+    expect(projectSelect.options.length).toBe(2)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Find similar issues' }))
+
+    expect(await screen.findByText('Potential duplicates')).toBeTruthy()
+    const link = screen.getByRole('link', { name: 'Kanban card resets on reload' }) as HTMLAnchorElement
+    expect(link.href).toBe('https://example.com/issues/WEB-101')
+
+    const similarCall = fetchSpy.mock.calls.find(([url]) => url === '/api/issues/similar')
+    expect(similarCall).toBeTruthy()
+    const body = JSON.parse(similarCall![1]!.body as string)
+    expect(body).toEqual({
+      projectId: 'planora-web',
+      title: 'Edited Kanban reload bug',
+      actualBehaviour: 'Original actual behaviour',
+      expectedBehaviour: 'Original expected behaviour',
+    })
+
+    // Switch to another project with empty matches.
+    fetchSpy.mockImplementationOnce(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ searchMode: 'full_text', matches: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    )
+
+    fireEvent.change(projectSelect, { target: { value: 'planora-mobile' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Find similar issues' }))
+
+    expect(await screen.findByText('No similar issues found in this project.')).toBeTruthy()
   })
 })

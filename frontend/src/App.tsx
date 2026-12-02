@@ -1,7 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { formatDraftAsMarkdown } from './markdown'
 import { SAMPLE_DRAFT, SAMPLE_REPORT_TEXT } from './sampleDraft'
-import type { DraftBugReportResponse, QuestionAnswer } from './types'
+import type {
+  DraftBugReportResponse,
+  QuestionAnswer,
+  SimilarIssuesResponse,
+} from './types'
 
 type DraftSource = 'sample' | 'ai'
 
@@ -35,14 +39,50 @@ export default function App({
   const [isRefining, setIsRefining] = useState(false)
   const [refineError, setRefineError] = useState<string | null>(null)
   const [refinedPreview, setRefinedPreview] = useState<DraftBugReportResponse | null>(null)
+  const [projects, setProjects] = useState<string[]>([])
+  const [selectedProjectId, setSelectedProjectId] = useState('planora-web')
+  const [isSearchingSimilar, setIsSearchingSimilar] = useState(false)
+  const [similarError, setSimilarError] = useState<string | null>(null)
+  const [similarResults, setSimilarResults] = useState<SimilarIssuesResponse | null>(null)
   const [copied, setCopied] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
   const isBlank = reportText.trim().length === 0
-  const showRefinementControls = !isDemoMode && draftSource === 'ai'
+  const showLiveOnlyControls = !isDemoMode && draftSource === 'ai'
+  const showRefinementControls = showLiveOnlyControls
   const hasAnyAnswer =
     draft !== null &&
     draft.missingQuestions.some((_, index) => (answers[index] ?? '').trim().length > 0)
+  const hasSearchableDraftText =
+    draft !== null &&
+    [draft.title, draft.actualBehaviour, draft.expectedBehaviour].some(
+      (value) => value.trim().length > 0,
+    )
+
+  useEffect(() => {
+    if (isDemoMode || draftSource !== 'ai') {
+      return
+    }
+    let cancelled = false
+    fetch('/api/projects')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        if (cancelled || !Array.isArray(data)) {
+          return
+        }
+        const list = data.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        setProjects(list)
+        if (list.length > 0 && !list.includes(selectedProjectId)) {
+          setSelectedProjectId(list[0])
+        }
+      })
+      .catch(() => {
+        // Ignore project list errors; user can still type a project ID.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isDemoMode, draftSource])
 
   useEffect(() => {
     if (!copied) {
@@ -81,6 +121,8 @@ export default function App({
       setAnswers({})
       setRefineError(null)
       setRefinedPreview(null)
+      setSimilarResults(null)
+      setSimilarError(null)
       setCopied(false)
       setExportError(null)
     } catch (err) {
@@ -154,6 +196,49 @@ export default function App({
     setRefineError(null)
   }
 
+  async function handleFindSimilarIssues() {
+    if (
+      !draft ||
+      !showLiveOnlyControls ||
+      !selectedProjectId.trim() ||
+      !hasSearchableDraftText ||
+      isSearchingSimilar
+    ) {
+      return
+    }
+
+    setIsSearchingSimilar(true)
+    setSimilarError(null)
+
+    try {
+      const response = await fetch('/api/issues/similar', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          projectId: selectedProjectId.trim(),
+          title: draft.title,
+          actualBehaviour: draft.actualBehaviour,
+          expectedBehaviour: draft.expectedBehaviour,
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error(await readErrorMessage(response))
+      }
+
+      const data: SimilarIssuesResponse = await response.json()
+      setSimilarResults(data)
+    } catch (err) {
+      setSimilarError(
+        err instanceof Error ? err.message : 'Unable to search for similar issues.',
+      )
+    } finally {
+      setIsSearchingSimilar(false)
+    }
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (isDemoMode) {
@@ -173,6 +258,8 @@ export default function App({
     setAnswers({})
     setRefineError(null)
     setRefinedPreview(null)
+    setSimilarResults(null)
+    setSimilarError(null)
     setError(null)
     setCopied(false)
     setExportError(null)
@@ -451,6 +538,108 @@ export default function App({
                       Apply refined draft
                     </button>
                   </div>
+                </section>
+              )}
+
+              {showLiveOnlyControls && (
+                <section className="duplicates-panel" aria-label="Duplicate issue search">
+                  <div className="duplicates-controls">
+                    <div className="project-field">
+                      <label htmlFor="project-select" className="label">
+                        Project
+                      </label>
+                      {projects.length > 0 ? (
+                        <select
+                          id="project-select"
+                          className="input"
+                          value={selectedProjectId}
+                          onChange={(event) => {
+                            setSelectedProjectId(event.target.value)
+                            setSimilarResults(null)
+                            setSimilarError(null)
+                          }}
+                        >
+                          {projects.map((project) => (
+                            <option key={project} value={project}>
+                              {project}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          id="project-select"
+                          type="text"
+                          className="input"
+                          placeholder="e.g., planora-web"
+                          value={selectedProjectId}
+                          onChange={(event) => {
+                            setSelectedProjectId(event.target.value)
+                            setSimilarResults(null)
+                            setSimilarError(null)
+                          }}
+                        />
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="button-secondary"
+                      onClick={() => void handleFindSimilarIssues()}
+                      disabled={
+                        !selectedProjectId.trim() ||
+                        !hasSearchableDraftText ||
+                        isSearchingSimilar
+                      }
+                    >
+                      {isSearchingSimilar ? 'Searching...' : 'Find similar issues'}
+                    </button>
+                  </div>
+
+                  {similarError && (
+                    <div className="error-banner" role="alert">
+                      <div>
+                        <strong>Could not find similar issues</strong>
+                        <p>{similarError}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {similarResults && (
+                    <div className="duplicates-results">
+                      <div className="draft-header">
+                        <h3>Potential duplicates</h3>
+                        <span className="badge">
+                          {similarResults.searchMode === 'semantic'
+                            ? 'Semantic search'
+                            : 'Full-text search'}
+                        </span>
+                      </div>
+
+                      {similarResults.matches.length > 0 ? (
+                        <ul className="duplicates-list">
+                          {similarResults.matches.slice(0, 3).map((match) => (
+                            <li key={`${match.projectId}-${match.issueId}`} className="duplicate-item">
+                              <span className="duplicate-id">{match.issueId}</span>
+                              {match.url ? (
+                                <a
+                                  href={match.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="duplicate-link"
+                                >
+                                  {match.title}
+                                </a>
+                              ) : (
+                                <span>{match.title}</span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="empty-questions">No similar issues found in this project.</p>
+                      )}
+                    </div>
+                  )}
                 </section>
               )}
 

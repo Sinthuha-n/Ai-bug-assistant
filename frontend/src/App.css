@@ -285,3 +285,63 @@ body {
   margin: 0.2rem 0 0;
   color: #111827;
 }
+
+.duplicates-panel {
+  padding-top: 0.75rem;
+  border-top: 1px solid #e5e7eb;
+}
+
+.duplicates-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.project-field {
+  flex: 1 1 220px;
+}
+
+.duplicates-results {
+  margin-top: 1rem;
+}
+
+.duplicates-results h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.duplicates-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.duplicate-item {
+  color: #111827;
+}
+
+.duplicate-id {
+  display: inline-block;
+  margin-right: 0.5rem;
+  padding: 0.1rem 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #374151;
+  background-color: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+}
+
+.duplicate-link {
+  color: #4f46e5;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.duplicate-link:hover {
+  text-decoration: underline;
+}

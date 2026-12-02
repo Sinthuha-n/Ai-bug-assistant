@@ -36,7 +36,8 @@ Turns rough bug reports—including vague or mixed Tamil-English notes—into st
 
 - **Node.js 18+** and **npm** (for the React + Vite frontend and evaluation script)
 - **Java 21** (for the Spring Boot backend; Maven Wrapper is included in `backend/`)
-- An **OpenAI API key** (for live AI generation)
+- **PostgreSQL 17** (for issue storage and duplicate search; install the `pgvector` extension for semantic search, or run without it to use PostgreSQL full-text search)
+- An **OpenAI API key** (for live AI generation and optional embeddings)
 
 ## Live AI Generation (Two Terminals)
 
@@ -51,6 +52,15 @@ export OPENAI_MODEL="gpt-4o-mini"
 
 - `OPENAI_API_KEY` (required): OpenAI API key used by the backend.
 - `OPENAI_MODEL` (optional, defaults to `gpt-4o-mini`): OpenAI model supporting Structured Outputs (`json_schema`).
+- `OPENAI_EMBEDDING_MODEL` (optional, defaults to `text-embedding-3-small`): OpenAI embedding model used when `pgvector` is available.
+- `DB_URL`, `DB_USER`, `DB_PASSWORD` (optional): PostgreSQL connection settings (default: `jdbc:postgresql://localhost:5432/bug_assistant`).
+- `SEMANTIC_SEARCH_ENABLED` (optional, defaults to `true`): set to `false` to force PostgreSQL full-text search.
+
+Create the PostgreSQL database before starting the backend:
+
+```bash
+psql -d postgres -c "CREATE DATABASE bug_assistant;"
+```
 
 ### 2. Start Backend and Frontend
 
@@ -71,14 +81,33 @@ npm run dev
 
 Open `http://localhost:5173`, paste a rough bug report (e.g., `Board work aagala`), and click **Generate Draft** to see the **AI-generated draft**. Vite proxies `/api/*` requests to `http://localhost:8080`.
 
-## API Endpoint
+## API Endpoints
 
-- `POST /api/bug-reports/draft`
-  - Request body: `{"reportText": "..."}`
-  - Returns `400 Bad Request` when `reportText` is missing or whitespace-only.
-  - Returns `503 Service Unavailable` if `OPENAI_API_KEY` is not configured.
-  - Returns `502 Bad Gateway` or `504 Gateway Timeout` if the provider fails, times out, or returns an invalid draft.
-  - Returns `200 OK` with `title`, `actualBehaviour`, `expectedBehaviour`, and `missingQuestions`.
+- `POST /api/bug-reports/draft` — Generates a structured draft (`400` on blank input, `503` if `OPENAI_API_KEY` is missing, `502`/`504` on provider failure/timeout).
+- `POST /api/bug-reports/refine` — Refines an existing draft using answered follow-up questions.
+- `POST /api/issues/import` — Imports or updates existing issues in PostgreSQL by `(projectId, issueId)`.
+- `POST /api/issues/similar` — Returns up to 3 **Potential duplicates** scoped to `projectId` (uses `pgvector` semantic search when available, falling back to PostgreSQL full-text search).
+- `GET /api/projects` — Lists imported `projectId` values.
+
+### Importing Issues
+
+Send a JSON payload with `projectId`, `issueId`, `title`, `description`, and optional `url`. Repeated imports update existing rows instead of creating duplicates:
+
+```bash
+curl -X POST http://localhost:8080/api/issues/import \
+  -H "Content-Type: application/json" \
+  -d @eval/issues-dataset.json
+```
+
+### Duplicate Search Comparison
+
+To import the synthetic dataset (`eval/issues-dataset.json`) and evaluate Top-3 duplicate recall across keyword duplicates, reworded duplicates, and unrelated/cross-project queries (`eval/duplicate-queries.json`):
+
+```bash
+node eval/compare-search.mjs --run
+```
+
+Results are saved to `eval/results/search-comparison.json` (gitignored). Toggle `SEMANTIC_SEARCH_ENABLED=false` on the backend to compare PostgreSQL full-text search against `pgvector` semantic search on the same dataset.
 
 ## Exported Markdown Example
 

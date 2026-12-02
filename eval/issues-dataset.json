@@ -1,0 +1,74 @@
+{
+  "issues": [
+    {
+      "projectId": "planora-web",
+      "issueId": "WEB-101",
+      "title": "Task returns to To Do after refreshing the Kanban board",
+      "description": "Moving a task from To Do to In Progress reverts to To Do when the browser tab is refreshed.",
+      "url": "https://github.com/example/planora-web/issues/101"
+    },
+    {
+      "projectId": "planora-web",
+      "issueId": "WEB-102",
+      "title": "Download Invoice button opens 404 JSON error",
+      "description": "Clicking Download Invoice in billing settings opens a new tab with a 404 JSON error instead of downloading the PDF.",
+      "url": "https://github.com/example/planora-web/issues/102"
+    },
+    {
+      "projectId": "planora-web",
+      "issueId": "WEB-103",
+      "title": "Login shows Invalid credentials for valid password",
+      "description": "Entering a valid password on the login page shows Invalid credentials and Forgot password redirects to home.",
+      "url": "https://github.com/example/planora-web/issues/103"
+    },
+    {
+      "projectId": "planora-web",
+      "issueId": "WEB-104",
+      "title": "Global search bar ignores Enter key",
+      "description": "Typing a query in the header search bar and pressing Enter does not submit the search.",
+      "url": "https://github.com/example/planora-web/issues/104"
+    },
+    {
+      "projectId": "planora-web",
+      "issueId": "WEB-105",
+      "title": "Workspace invite email link expires immediately",
+      "description": "New team members clicking an invite email link see an expired token error even within five minutes.",
+      "url": "https://github.com/example/planora-web/issues/105"
+    },
+    {
+      "projectId": "planora-mobile",
+      "issueId": "MOB-201",
+      "title": "App crashes on splash screen after 3 seconds",
+      "description": "Opening the mobile app causes it to freeze on the splash screen for three seconds and then crash.",
+      "url": "https://github.com/example/planora-mobile/issues/201"
+    },
+    {
+      "projectId": "planora-mobile",
+      "issueId": "MOB-202",
+      "title": "User logged out when switching from Wi-Fi to mobile data",
+      "description": "Changing network from Wi-Fi to cellular data while viewing an order invalidates the session and logs the user out.",
+      "url": "https://github.com/example/planora-mobile/issues/202"
+    },
+    {
+      "projectId": "planora-mobile",
+      "issueId": "MOB-203",
+      "title": "Profile photo upload freezes after granting camera permission",
+      "description": "Tapping Allow on camera permission in Edit Profile leaves the screen white instead of opening the photo picker.",
+      "url": "https://github.com/example/planora-mobile/issues/203"
+    },
+    {
+      "projectId": "planora-mobile",
+      "issueId": "MOB-204",
+      "title": "Checkout spinner runs indefinitely after tapping pay",
+      "description": "Adding items to the cart and pressing checkout keeps the loading spinner spinning without opening payment.",
+      "url": "https://github.com/example/planora-mobile/issues/204"
+    },
+    {
+      "projectId": "planora-mobile",
+      "issueId": "MOB-205",
+      "title": "Push notifications not delivered when app is backgrounded",
+      "description": "Order status push notifications fail to arrive on Android when the app is in the background.",
+      "url": "https://github.com/example/planora-mobile/issues/205"
+    }
+  ]
+}
