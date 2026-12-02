@@ -549,6 +549,13 @@ body {
   word-break: break-all;
 }
 
+.code-analysis-blocks {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
 .header {
   margin-bottom: 1.75rem;
 }

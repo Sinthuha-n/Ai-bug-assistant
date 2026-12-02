@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { SAMPLE_ANALYSIS } from '../sampleAnalysis'
-import type { MetricStatus, RepositoryInspectResponse } from '../types'
+import { SAMPLE_ANALYSIS, SAMPLE_CODE_ANALYSIS } from '../sampleAnalysis'
+import type { CodeAnalysisResult, MetricStatus, RepositoryInspectResponse } from '../types'
 
 interface AnalyzerPageProps {
   inspectedRepo?: RepositoryInspectResponse | null
@@ -16,6 +16,130 @@ function formatMetricStatus(status: MetricStatus): string {
     return 'Partial'
   }
   return 'Not measured'
+}
+
+function CodeAnalysisSection({
+  analysis,
+  label,
+}: {
+  analysis: CodeAnalysisResult
+  label: string
+}) {
+  const statusLabel =
+    analysis.status === 'MEASURED'
+      ? 'Measured'
+      : analysis.status === 'PARTIAL'
+        ? 'Partial'
+        : 'Not measured'
+
+  return (
+    <section className="card" aria-label="Code analysis">
+      <div className="draft-header">
+        <div>
+          <h2>Code Analysis</h2>
+          <p className="subtitle">{analysis.note}</p>
+        </div>
+        <div className="stack-pills">
+          <span className="badge">{label}</span>
+          <span
+            className={`badge ${
+              analysis.status === 'PARTIAL'
+                ? 'badge-partial'
+                : analysis.status === 'NOT_MEASURED'
+                  ? 'badge-muted'
+                  : ''
+            }`}
+          >
+            {statusLabel}
+          </span>
+        </div>
+      </div>
+
+      {analysis.parseFailures.length > 0 && (
+        <div className="warning-banner" role="status">
+          <strong>Parse failures ({analysis.parseFailures.length}):</strong>
+          <ul className="evidence-paths">
+            {analysis.parseFailures.map((failure) => (
+              <li key={failure.filePath}>
+                <code>{failure.filePath}</code> — {failure.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="code-analysis-blocks">
+        <div className="evidence-group">
+          <div className="evidence-header">
+            <strong>Highest-Complexity Functions</strong>
+            <span className="evidence-count">{analysis.topFunctions.length} shown</span>
+          </div>
+          {analysis.topFunctions.length > 0 ? (
+            <ul className="evidence-paths">
+              {analysis.topFunctions.map((fn) => (
+                <li key={`${fn.filePath}:${fn.startLine}:${fn.name}`}>
+                  <strong>{fn.name}</strong> ({fn.language}, complexity <strong>{fn.complexity}</strong>) —{' '}
+                  <code>{fn.filePath}</code> (L{fn.startLine}–L{fn.endLine})
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="empty-questions">No functions or methods parsed.</p>
+          )}
+        </div>
+
+        <div className="evidence-group">
+          <div className="evidence-header">
+            <strong>Repeated Code Blocks (20+ normalized tokens)</strong>
+            <span className="evidence-count">{analysis.repeatedBlocks.length} found</span>
+          </div>
+          {analysis.repeatedBlocks.length > 0 ? (
+            <ul className="evidence-paths">
+              {analysis.repeatedBlocks.map((block, index) => (
+                <li key={index}>
+                  {block.tokenCount} tokens:{' '}
+                  <code>
+                    {block.firstLocation.filePath} (L{block.firstLocation.startLine}–L{block.firstLocation.endLine})
+                  </code>{' '}
+                  and{' '}
+                  <code>
+                    {block.secondLocation.filePath} (L{block.secondLocation.startLine}–L{block.secondLocation.endLine})
+                  </code>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="empty-questions">No repeated blocks (20+ tokens) detected.</p>
+          )}
+        </div>
+
+        <div className="evidence-group">
+          <div className="evidence-header">
+            <strong>Detected Patterns</strong>
+          </div>
+          <ul className="evidence-paths">
+            {analysis.patterns.map((pattern) => (
+              <li key={pattern.id}>
+                <strong>{pattern.name}:</strong>{' '}
+                {pattern.detected ? (
+                  <>
+                    Detected (
+                    {pattern.locations
+                      .slice(0, 3)
+                      .map((loc) => `${loc.filePath}:${loc.startLine}`)
+                      .join(', ')}
+                    )
+                  </>
+                ) : (
+                  'Not detected'
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  )
 }
 
 function formatBytes(size: number | null): string {
@@ -296,6 +420,13 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
           )}
         </section>
 
+        {inspectedRepo.codeAnalysis && (
+          <CodeAnalysisSection
+            analysis={inspectedRepo.codeAnalysis}
+            label={`Commit ${inspectedRepo.shortSha}`}
+          />
+        )}
+
         <section className="card" aria-label="Repository files">
           <h2 className="section-heading">Files ({inspectedRepo.files.length})</h2>
           {inspectedRepo.files.length > 0 ? (
@@ -432,6 +563,11 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
           </div>
         </section>
       </div>
+
+      <CodeAnalysisSection
+        analysis={SAMPLE_CODE_ANALYSIS}
+        label="Sample code analysis"
+      />
     </div>
   )
 }

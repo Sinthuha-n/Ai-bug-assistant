@@ -634,6 +634,9 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     expect(evidencePanel.textContent).toContain('3 files')
     expect(evidencePanel.textContent).toContain('SecurityConfig.java')
     expect(evidencePanel.textContent).toContain('Observed signal: OAuth2 JWT + per-user quota')
+    const sampleCodeSection = screen.getByLabelText('Code analysis')
+    expect(sampleCodeSection.textContent).toContain('Sample code analysis')
+    expect(sampleCodeSection.textContent).toContain('inspectRepository')
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
@@ -732,6 +735,39 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
               evidencePaths: [],
             },
           },
+          codeAnalysis: {
+            status: 'PARTIAL',
+            note: 'Partial analysis: 1 file(s) had parse errors.',
+            analyzedFiles: 2,
+            topFunctions: [
+              {
+                name: 'renderItem',
+                language: 'TypeScript',
+                complexity: 4,
+                filePath: 'src/index.ts',
+                startLine: 10,
+                endLine: 25,
+              },
+            ],
+            repeatedBlocks: [
+              {
+                tokenCount: 20,
+                firstLocation: { filePath: 'src/a.ts', startLine: 1, endLine: 8 },
+                secondLocation: { filePath: 'src/b.ts', startLine: 1, endLine: 8 },
+              },
+            ],
+            patterns: [
+              {
+                id: 'spring_security',
+                name: 'Spring Security Configuration',
+                detected: false,
+                locations: [],
+              },
+            ],
+            parseFailures: [
+              { filePath: 'src/Broken.java', reason: 'Java syntax error.' },
+            ],
+          },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       ),
@@ -766,6 +802,12 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
 
     const testObs = screen.getByLabelText('Test observation')
     expect(testObs.textContent).toContain('Separate observation')
+
+    const codeAnalysis = screen.getByLabelText('Code analysis')
+    expect(codeAnalysis.textContent).toContain('renderItem')
+    expect(codeAnalysis.textContent).toContain('L10–L25')
+    expect(codeAnalysis.textContent).toContain('src/a.ts (L1–L8)')
+    expect(codeAnalysis.textContent).toContain('src/Broken.java')
 
     const fileList = screen.getByLabelText('Repository files')
     expect(fileList.textContent).toContain('README.md')

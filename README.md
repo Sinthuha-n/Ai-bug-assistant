@@ -131,6 +131,15 @@ Estimates implementation complexity (0–100) from measured metrics at the inspe
 - **Partial & Unavailable Metrics:** A measured `0` scores `0` and counts toward coverage. `PARTIAL` or `NOT_MEASURED` categories are excluded from the weighted average. If measured coverage is `< 100%` (and `>= 40%`), the score is marked **Provisional** with its coverage percentage. If measured coverage is `< 40%`, the overall score and difficulty band are left unavailable (`UNAVAILABLE`).
 - **Difficulty Bands:** `0–29` **Beginner**, `30–54` **Intermediate**, `55–79` **Advanced**, `80–100` **Expert**.
 
+### Deep Static Code Analysis (Java & TypeScript/TSX)
+
+Reported as additional observations alongside the `v1.0.0` score without executing repository code or altering the scoring rubric:
+
+- **Cyclomatic Complexity:** Uses JavaParser (Java 21 AST) for `.java` files and a comment/string-aware lexer for `.ts`/`.tsx` files. Starts at `1` per function/method and adds `+1` for each `if`, `for`, `while`, `do`, `case`, `catch`, `? :`, `&&`, and `||` outside comments and string literals.
+- **Repeated Code Blocks:** Normalizes identifiers (`$ID`), string literals (`$STR`), and numbers (`$NUM`) after stripping comments, and detects non-overlapping matches of **20 or more** consecutive tokens across non-generated `.java`/`.ts`/`.tsx` files.
+- **Detected Patterns:** Scans non-test Java AST annotations and types for Spring Security (`@EnableWebSecurity`, `SecurityFilterChain`, `HttpSecurity`, `@PreAuthorize`), WebSocket handlers (`@EnableWebSocket`, `WebSocketHandler`, `@MessageMapping`, `@ServerEndpoint`), and Controller/Service/Repository layers (`@RestController`/`@Controller`, `@Service`, `@Repository`/`JdbcTemplate`/`JpaRepository`).
+- **Partial & Parse Failures:** Syntax/parse errors are recorded with file paths and reasons and mark the code analysis status `PARTIAL`.
+
 ### Importing Issues
 
 Send a JSON payload with `projectId`, `issueId`, `title`, `description`, and optional `url`. Repeated imports update existing rows instead of creating duplicates:

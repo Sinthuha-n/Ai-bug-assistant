@@ -77,6 +77,49 @@ export interface ComplexityScoreResult {
   testObservation: TestObservation;
 }
 
+export interface CodeLocation {
+  filePath: string;
+  startLine: number;
+  endLine: number;
+}
+
+export interface FunctionComplexityEntry {
+  name: string;
+  language: string;
+  complexity: number;
+  filePath: string;
+  startLine: number;
+  endLine: number;
+}
+
+export interface RepeatedCodeBlock {
+  tokenCount: number;
+  firstLocation: CodeLocation;
+  secondLocation: CodeLocation;
+}
+
+export interface DetectedPattern {
+  id: string;
+  name: string;
+  detected: boolean;
+  locations: CodeLocation[];
+}
+
+export interface ParseFailureEntry {
+  filePath: string;
+  reason: string;
+}
+
+export interface CodeAnalysisResult {
+  status: string;
+  note: string;
+  analyzedFiles: number;
+  topFunctions: FunctionComplexityEntry[];
+  repeatedBlocks: RepeatedCodeBlock[];
+  patterns: DetectedPattern[];
+  parseFailures: ParseFailureEntry[];
+}
+
 export interface RepositoryInspectResponse {
   repository: string;
   defaultBranch: string;
@@ -88,4 +131,5 @@ export interface RepositoryInspectResponse {
   files: RepositoryFileEntry[];
   metrics?: RepositoryMetric[];
   complexity?: ComplexityScoreResult | null;
+  codeAnalysis?: CodeAnalysisResult | null;
 }
