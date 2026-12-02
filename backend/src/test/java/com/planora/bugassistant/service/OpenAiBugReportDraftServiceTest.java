@@ -13,8 +13,11 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.planora.bugassistant.config.OpenAiProperties;
 import com.planora.bugassistant.dto.DraftBugReportResponse;
+import com.planora.bugassistant.dto.QuestionAnswer;
+import com.planora.bugassistant.dto.RefineDraftRequest;
 import com.planora.bugassistant.exception.DraftGenerationException;
 import java.net.SocketTimeoutException;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -186,6 +189,52 @@ class OpenAiBugReportDraftServiceTest {
                     assertThat(dge.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY);
                     assertThat(dge.getMessage()).contains("incomplete draft");
                 });
+        server.verify();
+    }
+
+    @Test
+    void refineDraft_sendsReportCurrentDraftAndAnswersAndParsesRefinedResponse() throws Exception {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://api.openai.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        OpenAiProperties properties = new OpenAiProperties("test-key", "gpt-4o-mini", "https://api.openai.com", 20);
+        OpenAiBugReportDraftService service = new OpenAiBugReportDraftService(builder.build(), properties, objectMapper);
+
+        String refinedJson = """
+                {
+                  "title": "Board fails to load in Chrome",
+                  "actualBehaviour": "The Kanban board fails to load in Chrome 131.",
+                  "expectedBehaviour": "",
+                  "missingQuestions": ["Does this happen every time?"]
+                }
+                """;
+        String openAiPayload = objectMapper.writeValueAsString(
+                java.util.Map.of("choices", java.util.List.of(
+                        java.util.Map.of("message", java.util.Map.of("content", refinedJson))
+                ))
+        );
+
+        server.expect(requestTo("https://api.openai.com/v1/chat/completions"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().string(containsString("Board work aagala")))
+                .andExpect(content().string(containsString("Edited draft title")))
+                .andExpect(content().string(containsString("Chrome 131")))
+                .andRespond(withSuccess(openAiPayload, MediaType.APPLICATION_JSON));
+
+        RefineDraftRequest request = new RefineDraftRequest(
+                "Board work aagala",
+                new DraftBugReportResponse(
+                        "Edited draft title",
+                        "The board does not work.",
+                        "",
+                        List.of("Which browser were you using?", "Does this happen every time?")
+                ),
+                List.of(new QuestionAnswer("Which browser were you using?", "Chrome 131"))
+        );
+
+        DraftBugReportResponse result = service.refineDraft(request);
+
+        assertThat(result.title()).isEqualTo("Board fails to load in Chrome");
+        assertThat(result.missingQuestions()).containsExactly("Does this happen every time?");
         server.verify();
     }
 }

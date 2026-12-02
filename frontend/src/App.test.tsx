@@ -174,4 +174,135 @@ describe('App Markdown export', () => {
     expect(writeText.mock.calls[0][0]).toContain('# Demo Edited Title')
     expect((screen.getByRole('button', { name: 'Download .md' }) as HTMLButtonElement).disabled).toBe(false)
   })
+
+  it('refines a live draft with a partial answer, previews it, applies it, and exports refined Markdown', async () => {
+    const initialDraft = {
+      title: 'Board fails on refresh',
+      actualBehaviour: 'Task moves back to To Do after refresh.',
+      expectedBehaviour: 'Task stays in In Progress.',
+      missingQuestions: ['Which browser were you using?', 'Does this happen every time?'],
+    }
+    const refinedDraft = {
+      title: 'Board fails on refresh in Chrome 131',
+      actualBehaviour: 'In Chrome 131, task moves back to To Do after refresh.',
+      expectedBehaviour: 'Task stays in In Progress.',
+      missingQuestions: ['Does this happen every time?'],
+    }
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(initialDraft), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(refinedDraft), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText('Rough Bug Report'), {
+      target: { value: 'Board broke on refresh' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Draft' }))
+
+    const titleInput = (await screen.findByLabelText('Title')) as HTMLInputElement
+    fireEvent.change(titleInput, { target: { value: 'Edited title before refine' } })
+
+    const refineButton = screen.getByRole('button', { name: 'Refine Draft' }) as HTMLButtonElement
+    expect(refineButton.disabled).toBe(true)
+
+    const browserAnswer = screen.getByLabelText('Answer for: Which browser were you using?')
+    fireEvent.change(browserAnswer, { target: { value: '   ' } })
+    expect(refineButton.disabled).toBe(true)
+
+    fireEvent.change(browserAnswer, { target: { value: 'Chrome 131' } })
+    expect(refineButton.disabled).toBe(false)
+
+    fireEvent.click(refineButton)
+
+    const preview = await screen.findByLabelText('Refined draft preview')
+    expect(preview.textContent).toContain('Board fails on refresh in Chrome 131')
+    expect(preview.textContent).toContain('Does this happen every time?')
+    // Editable draft is not overwritten until Apply refined draft is clicked.
+    expect(titleInput.value).toBe('Edited title before refine')
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    const [, refineInit] = fetchSpy.mock.calls[1]
+    const sentPayload = JSON.parse(refineInit!.body as string)
+    expect(sentPayload.reportText).toBe('Board broke on refresh')
+    expect(sentPayload.currentDraft.title).toBe('Edited title before refine')
+    expect(sentPayload.answers).toEqual([
+      { question: 'Which browser were you using?', answer: 'Chrome 131' },
+    ])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply refined draft' }))
+
+    expect(screen.queryByLabelText('Refined draft preview')).toBeNull()
+    expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe(
+      'Board fails on refresh in Chrome 131',
+    )
+
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Markdown' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
+    })
+    expect(writeText.mock.calls[0][0]).toContain('# Board fails on refresh in Chrome 131')
+    expect(writeText.mock.calls[0][0]).toContain('- Does this happen every time?')
+    expect(writeText.mock.calls[0][0]).not.toContain('Which browser were you using?')
+  })
+
+  it('preserves edits and answers when refine fails and hides refinement controls for Sample draft', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(sampleResponse), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'The AI service timed out.' }), {
+          status: 504,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText('Rough Bug Report'), {
+      target: { value: 'Board broke' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Draft' }))
+
+    const titleInput = (await screen.findByLabelText('Title')) as HTMLInputElement
+    fireEvent.change(titleInput, { target: { value: 'User manual edit' } })
+
+    const answerInput = screen.getByLabelText(
+      'Answer for: Which browser were you using?',
+    ) as HTMLInputElement
+    fireEvent.change(answerInput, { target: { value: 'Firefox' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refine Draft' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('The AI service timed out.')
+    expect(titleInput.value).toBe('User manual edit')
+    expect(answerInput.value).toBe('Firefox')
+
+    // Switching to Try sample hides refinement controls.
+    fireEvent.click(screen.getByRole('button', { name: 'Try sample' }))
+    expect(screen.queryByRole('button', { name: 'Refine Draft' })).toBeNull()
+  })
 })
