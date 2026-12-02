@@ -1,0 +1,320 @@
+package com.planora.bugassistant.service;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.planora.bugassistant.config.GitHubProperties;
+import com.planora.bugassistant.dto.RepositoryFileEntry;
+import com.planora.bugassistant.dto.RepositoryInspectResponse;
+import com.planora.bugassistant.exception.DraftGenerationException;
+import java.net.SocketTimeoutException;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.TimeoutException;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+
+@Service
+public class GitHubRepositoryInspectService {
+
+    private static final Logger log = LoggerFactory.getLogger(GitHubRepositoryInspectService.class);
+    private static final int MAX_FILES = 500;
+    private static final Pattern OWNER_PATTERN = Pattern.compile("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$");
+    private static final Pattern REPO_PATTERN = Pattern.compile("^[A-Za-z0-9._-]+$");
+    private static final Set<String> EXCLUDED_SEGMENTS = Set.of(
+            "node_modules",
+            "dist",
+            "target",
+            ".git",
+            "build",
+            "vendor",
+            ".next",
+            "out",
+            "__pycache__",
+            ".venv"
+    );
+
+    private final RestClient githubRestClient;
+    private final GitHubProperties properties;
+    private final ObjectMapper objectMapper;
+
+    public GitHubRepositoryInspectService(
+            RestClient githubRestClient,
+            GitHubProperties properties,
+            ObjectMapper objectMapper
+    ) {
+        this.githubRestClient = githubRestClient;
+        this.properties = properties;
+        this.objectMapper = objectMapper;
+    }
+
+    public RepositoryInspectResponse inspectRepository(String repositoryUrl) {
+        OwnerRepo ownerRepo = parseAndValidateGitHubUrl(repositoryUrl);
+
+        JsonNode repoNode = getJson("/repos/{owner}/{repo}", ownerRepo.owner(), ownerRepo.repo());
+        String canonicalName = repoNode.path("full_name").asText(null);
+        String defaultBranch = repoNode.path("default_branch").asText(null);
+
+        if (canonicalName == null || canonicalName.isBlank() || defaultBranch == null || defaultBranch.isBlank()) {
+            throw new DraftGenerationException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Repository is empty or has no default branch."
+            );
+        }
+
+        JsonNode branchNode = getJson(
+                "/repos/{owner}/{repo}/branches/{branch}",
+                ownerRepo.owner(),
+                ownerRepo.repo(),
+                defaultBranch
+        );
+        String commitSha = branchNode.path("commit").path("sha").asText(null);
+        if (commitSha == null || commitSha.isBlank()) {
+            throw new DraftGenerationException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Repository default branch has no commits."
+            );
+        }
+
+        JsonNode treeNode = getJson(
+                "/repos/{owner}/{repo}/git/trees/{sha}?recursive=1",
+                ownerRepo.owner(),
+                ownerRepo.repo(),
+                commitSha
+        );
+
+        boolean githubTruncated = treeNode.path("truncated").asBoolean(false);
+        JsonNode entriesNode = treeNode.path("tree");
+        if (!entriesNode.isArray()) {
+            throw new DraftGenerationException(
+                    HttpStatus.BAD_GATEWAY,
+                    "GitHub returned an unexpected tree response."
+            );
+        }
+
+        List<RepositoryFileEntry> files = new ArrayList<>();
+        boolean appLimitReached = false;
+
+        for (JsonNode entry : entriesNode) {
+            if (!"blob".equals(entry.path("type").asText(""))) {
+                continue;
+            }
+            String filePath = entry.path("path").asText("");
+            if (filePath.isBlank() || isExcludedPath(filePath)) {
+                continue;
+            }
+            if (files.size() >= MAX_FILES) {
+                appLimitReached = true;
+                break;
+            }
+            Long size = entry.hasNonNull("size") ? entry.get("size").asLong() : null;
+            files.add(new RepositoryFileEntry(filePath, size));
+        }
+
+        boolean truncated = githubTruncated || appLimitReached;
+        String truncationNotice = null;
+        if (githubTruncated && appLimitReached) {
+            truncationNotice = "GitHub truncated the full tree and the display is capped at " + MAX_FILES + " files.";
+        } else if (githubTruncated) {
+            truncationNotice = "GitHub truncated the repository tree response due to repository size.";
+        } else if (appLimitReached) {
+            truncationNotice = "Showing the first " + MAX_FILES + " non-generated files (application limit reached).";
+        }
+
+        String shortSha = commitSha.length() >= 7 ? commitSha.substring(0, 7) : commitSha;
+        return new RepositoryInspectResponse(
+                canonicalName,
+                defaultBranch,
+                commitSha,
+                shortSha,
+                files.size(),
+                truncated,
+                truncationNotice,
+                files
+        );
+    }
+
+    static OwnerRepo parseAndValidateGitHubUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.isBlank()) {
+            throw new DraftGenerationException(
+                    HttpStatus.BAD_REQUEST,
+                    "repositoryUrl must not be blank."
+            );
+        }
+
+        URI uri;
+        try {
+            uri = URI.create(rawUrl.trim());
+        } catch (IllegalArgumentException ex) {
+            throw new DraftGenerationException(
+                    HttpStatus.BAD_REQUEST,
+                    "Enter a valid GitHub repository URL in https://github.com/owner/repo format."
+            );
+        }
+
+        String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.ROOT) : "";
+        String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.ROOT) : "";
+        if ((!"https".equals(scheme) && !"http".equals(scheme))
+                || (!"github.com".equals(host) && !"www.github.com".equals(host))
+                || uri.getPort() != -1
+                || uri.getUserInfo() != null
+                || uri.getRawQuery() != null
+                || uri.getRawFragment() != null) {
+            throw new DraftGenerationException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only public https://github.com/owner/repo URLs are supported."
+            );
+        }
+
+        String path = uri.getPath() != null ? uri.getPath() : "";
+        String trimmedPath = path.replaceAll("^/+|/+$", "");
+        String[] segments = trimmedPath.split("/");
+        if (segments.length != 2) {
+            throw new DraftGenerationException(
+                    HttpStatus.BAD_REQUEST,
+                    "URL must point to a repository root (https://github.com/owner/repo), not a branch or file."
+            );
+        }
+
+        String owner = segments[0];
+        String repo = segments[1].endsWith(".git")
+                ? segments[1].substring(0, segments[1].length() - 4)
+                : segments[1];
+
+        if (!OWNER_PATTERN.matcher(owner).matches()
+                || !REPO_PATTERN.matcher(repo).matches()
+                || ".".equals(repo)
+                || "..".equals(repo)) {
+            throw new DraftGenerationException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid GitHub owner or repository name."
+            );
+        }
+
+        return new OwnerRepo(owner, repo);
+    }
+
+    static boolean isExcludedPath(String filePath) {
+        String[] segments = filePath.split("/");
+        for (String segment : segments) {
+            if (EXCLUDED_SEGMENTS.contains(segment)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private JsonNode getJson(String uriTemplate, Object... uriVariables) {
+        RestClient.RequestHeadersSpec<?> spec = githubRestClient.get()
+                .uri(uriTemplate, uriVariables)
+                .header(HttpHeaders.ACCEPT, "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", "2022-11-28");
+
+        if (properties.readToken() != null && !properties.readToken().isBlank()) {
+            spec = spec.header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.readToken().trim());
+        }
+
+        String rawResponse;
+        try {
+            rawResponse = spec.retrieve().body(String.class);
+        } catch (RestClientResponseException ex) {
+            int statusCode = ex.getStatusCode().value();
+            log.warn("GitHub inspect API returned HTTP {}", statusCode);
+
+            if (statusCode == HttpStatus.NOT_FOUND.value()) {
+                throw new DraftGenerationException(
+                        HttpStatus.NOT_FOUND,
+                        "Repository was not found or is not publicly accessible."
+                );
+            }
+            if (statusCode == HttpStatus.CONFLICT.value()) {
+                throw new DraftGenerationException(
+                        HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Repository is empty and has no commits to inspect."
+                );
+            }
+            if (statusCode == HttpStatus.TOO_MANY_REQUESTS.value()
+                    || (statusCode == HttpStatus.FORBIDDEN.value() && isRateLimited(ex))) {
+                throw new DraftGenerationException(
+                        HttpStatus.TOO_MANY_REQUESTS,
+                        "GitHub API rate limit exceeded. Please wait and try again later."
+                );
+            }
+            if (statusCode == HttpStatus.FORBIDDEN.value()) {
+                throw new DraftGenerationException(
+                        HttpStatus.FORBIDDEN,
+                        "GitHub denied access to this repository."
+                );
+            }
+            throw new DraftGenerationException(
+                    HttpStatus.BAD_GATEWAY,
+                    "GitHub returned an error (" + statusCode + "). Please try again."
+            );
+        } catch (ResourceAccessException ex) {
+            if (isTimeout(ex)) {
+                log.warn("GitHub inspect API request timed out");
+                throw new DraftGenerationException(
+                        HttpStatus.GATEWAY_TIMEOUT,
+                        "GitHub request timed out while inspecting the repository. Please try again.",
+                        ex
+                );
+            }
+            log.warn("Failed to reach GitHub API: {}", ex.getMessage());
+            throw new DraftGenerationException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Could not reach GitHub. Please try again.",
+                    ex
+            );
+        }
+
+        if (rawResponse == null || rawResponse.isBlank()) {
+            throw new DraftGenerationException(
+                    HttpStatus.BAD_GATEWAY,
+                    "GitHub returned an empty response."
+            );
+        }
+
+        try {
+            return objectMapper.readTree(rawResponse);
+        } catch (JsonProcessingException ex) {
+            throw new DraftGenerationException(
+                    HttpStatus.BAD_GATEWAY,
+                    "GitHub returned an invalid JSON response.",
+                    ex
+            );
+        }
+    }
+
+    private boolean isRateLimited(RestClientResponseException ex) {
+        HttpHeaders headers = ex.getResponseHeaders();
+        if (headers != null && "0".equals(headers.getFirst("X-RateLimit-Remaining"))) {
+            return true;
+        }
+        String body = ex.getResponseBodyAsString();
+        return body != null && body.toLowerCase(Locale.ROOT).contains("rate limit");
+    }
+
+    private boolean isTimeout(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (current instanceof SocketTimeoutException || current instanceof TimeoutException) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    record OwnerRepo(String owner, String repo) {
+    }
+}

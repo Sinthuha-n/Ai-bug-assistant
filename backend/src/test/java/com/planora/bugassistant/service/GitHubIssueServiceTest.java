@@ -34,7 +34,7 @@ class GitHubIssueServiceTest {
     void publishIssue_sendsEditedTitleAndBodyToAllowedRepo() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        GitHubProperties properties = new GitHubProperties("ghp_test_secret", List.of("acme/bug-test"), "https://api.github.com", 15);
+        GitHubProperties properties = new GitHubProperties("ghp_test_secret", "", List.of("acme/bug-test"), "https://api.github.com", 15);
         GitHubIssueService service = new GitHubIssueService(builder.build(), properties, objectMapper);
 
         server.expect(requestTo("https://api.github.com/repos/acme/bug-test/issues"))
@@ -64,7 +64,7 @@ class GitHubIssueServiceTest {
     @Test
     void publishIssue_rejectsRepositoryOutsideAllowlist() {
         RestClient client = RestClient.builder().baseUrl("https://api.github.com").build();
-        GitHubProperties properties = new GitHubProperties("ghp_test_secret", List.of("acme/bug-test"), "https://api.github.com", 15);
+        GitHubProperties properties = new GitHubProperties("ghp_test_secret", "", List.of("acme/bug-test"), "https://api.github.com", 15);
         GitHubIssueService service = new GitHubIssueService(client, properties, objectMapper);
 
         assertThatThrownBy(() -> service.publishIssue(new PublishGitHubIssueRequest(
@@ -84,7 +84,7 @@ class GitHubIssueServiceTest {
     void publishIssue_returnsUncertainTimeoutMessageOnSocketTimeout() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        GitHubProperties properties = new GitHubProperties("ghp_test_secret", List.of("acme/bug-test"), "https://api.github.com", 15);
+        GitHubProperties properties = new GitHubProperties("ghp_test_secret", "", List.of("acme/bug-test"), "https://api.github.com", 15);
         GitHubIssueService service = new GitHubIssueService(builder.build(), properties, objectMapper);
 
         server.expect(requestTo("https://api.github.com/repos/acme/bug-test/issues"))

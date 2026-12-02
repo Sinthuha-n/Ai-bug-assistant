@@ -28,3 +28,19 @@ export interface PublishGitHubIssueResponse {
   url: string;
   repository: string;
 }
+
+export interface RepositoryFileEntry {
+  path: string;
+  size: number | null;
+}
+
+export interface RepositoryInspectResponse {
+  repository: string;
+  defaultBranch: string;
+  commitSha: string;
+  shortSha: string;
+  totalFilesReturned: number;
+  truncated: boolean;
+  truncationNotice: string | null;
+  files: RepositoryFileEntry[];
+}

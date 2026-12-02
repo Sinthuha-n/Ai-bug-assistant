@@ -31,7 +31,8 @@ public class SecurityConfig {
                                     "/api/bug-reports/draft",
                                     "/api/bug-reports/refine",
                                     "/api/issues/similar",
-                                    "/api/projects"
+                                    "/api/projects",
+                                    "/api/repositories/inspect"
                             ).authenticated()
                             .anyRequest().permitAll()
                     )

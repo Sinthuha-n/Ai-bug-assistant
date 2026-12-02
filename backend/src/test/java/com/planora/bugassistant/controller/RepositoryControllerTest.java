@@ -1,0 +1,68 @@
+package com.planora.bugassistant.controller;
+
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.planora.bugassistant.config.HostedProperties;
+import com.planora.bugassistant.config.SecurityConfig;
+import com.planora.bugassistant.dto.RepositoryFileEntry;
+import com.planora.bugassistant.dto.RepositoryInspectResponse;
+import com.planora.bugassistant.service.GitHubRepositoryInspectService;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(RepositoryController.class)
+@Import(SecurityConfig.class)
+@EnableConfigurationProperties(HostedProperties.class)
+class RepositoryControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private GitHubRepositoryInspectService inspectService;
+
+    @Test
+    void inspectRepository_returnsSnapshot() throws Exception {
+        when(inspectService.inspectRepository("https://github.com/octocat/Hello-World"))
+                .thenReturn(new RepositoryInspectResponse(
+                        "octocat/Hello-World",
+                        "main",
+                        "abc123456789",
+                        "abc1234",
+                        1,
+                        false,
+                        null,
+                        List.of(new RepositoryFileEntry("README.md", 512L))
+                ));
+
+        mockMvc.perform(post("/api/repositories/inspect")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"repositoryUrl\":\"https://github.com/octocat/Hello-World\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.repository").value("octocat/Hello-World"))
+                .andExpect(jsonPath("$.shortSha").value("abc1234"))
+                .andExpect(jsonPath("$.files[0].path").value("README.md"));
+    }
+
+    @Test
+    void inspectRepository_returnsBadRequestForBlankUrl() throws Exception {
+        mockMvc.perform(post("/api/repositories/inspect")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"repositoryUrl\":\"   \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("repositoryUrl must not be blank"));
+
+        verifyNoInteractions(inspectService);
+    }
+}
