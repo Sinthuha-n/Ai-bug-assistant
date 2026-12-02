@@ -1,0 +1,4 @@
+com/planora/bugassistant/BugAssistantApplication.class
+com/planora/bugassistant/dto/DraftBugReportResponse.class
+com/planora/bugassistant/controller/BugReportController.class
+com/planora/bugassistant/dto/DraftBugReportRequest.class
