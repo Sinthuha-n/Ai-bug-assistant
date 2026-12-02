@@ -138,6 +138,21 @@ class GitHubRepositoryInspectServiceTest {
         assertThat(byId.get("spring_routes").value()).isEqualTo(2);
         assertThat(byId.get("sql_tables").value()).isEqualTo(2);
         assertThat(byId.get("test_files").value()).isEqualTo(2);
+
+        assertThat(response.complexity()).isNotNull();
+        assertThat(response.complexity().scoringVersion()).isEqualTo("v1.0.0");
+        assertThat(response.complexity().commitSha()).isEqualTo(commitSha);
+        assertThat(response.complexity().measuredWeightCoverage()).isEqualTo(100);
+        assertThat(response.complexity().overallScore()).isEqualTo(31);
+        assertThat(response.complexity().difficultyBand()).isEqualTo("Intermediate");
+        assertThat(response.complexity().testObservation().testFileCount()).isEqualTo(2);
+
+        assertThat(response.codeAnalysis()).isNotNull();
+        assertThat(response.codeAnalysis().status()).isEqualTo("MEASURED");
+        assertThat(response.codeAnalysis().analyzedFiles()).isEqualTo(2);
+        assertThat(response.codeAnalysis().topFunctions()).isNotEmpty();
+        assertThat(response.codeAnalysis().patterns())
+                .anyMatch(p -> "controller_layer".equals(p.id()) && p.detected());
         server.verify();
     }
 

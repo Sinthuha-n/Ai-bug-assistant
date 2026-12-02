@@ -1,18 +1,19 @@
-# Planora AI Bug Report Assistant
+# Developer Toolkit — Complexity Analyzer & AI Bug Assistant
 
-Turns rough bug reports—including vague or mixed Tamil-English notes—into structured, editable English issue drafts with targeted follow-up questions and Markdown export.
+A full-stack developer toolkit featuring a **Software Project Complexity Analyzer** (public GitHub snapshot inspection, static metrics, explainable `v1.0.0` complexity scoring, side-by-side comparison, and Java/TypeScript AST/lexer analysis) alongside an **AI Bug Assistant** (rough/mixed Tamil-English bug reports → structured AI drafts → human review → Markdown export, duplicate search, and GitHub issue publishing).
 
 ## Tech Stack
 
-- **Frontend:** React, TypeScript, Vite
-- **Backend:** Java 21, Spring Boot, Maven Wrapper, Bean Validation
-- **AI Integration:** OpenAI Chat Completions API with Structured Outputs (`json_schema`)
-- **Testing & Evaluation:** JUnit 5 / MockMvc / MockRestServiceServer, Vitest / Testing Library, Node evaluation runner
+- **Frontend:** React 19, TypeScript, Vite
+- **Backend:** Java 21, Spring Boot 3.5, Maven Wrapper, JavaParser, Spring Security OAuth2 Resource Server
+- **Database:** PostgreSQL 17 (full-text search, optional `pgvector` embeddings, atomic per-user daily quotas)
+- **AI & External APIs:** OpenAI Chat Completions Structured Outputs (`json_schema`), OpenAI Embeddings, GitHub REST API
+- **Testing & CI:** JUnit 5 / MockMvc / MockRestServiceServer, Vitest / Testing Library, GitHub Actions
 
 ## Try the Demo
 
 - **Public Demo URL:** Pending deployment (see [Deploying Static Demo (Vercel)](#deploying-static-demo-vercel) below to publish to Vercel).
-- **Local Demo Preview (no backend or API key required):**
+- **Local Demo Preview (no backend, database, or API key required):**
 
   ```bash
   cd frontend
@@ -21,7 +22,10 @@ Turns rough bug reports—including vague or mixed Tamil-English notes—into st
   npm run preview
   ```
 
-  Open the preview URL, click **Try sample**, edit any field in the **Sample draft**, and export via **Copy Markdown** or **Download .md** (`bug-report.md`).
+  In demo mode (`VITE_DEMO_MODE=true`), all three sample workflows run offline with zero API requests:
+  - **Home → Try sample (`/analyzer`)**: Inspect the **Sample analysis** score, category bars, file evidence, and **Sample code analysis**.
+  - **Compare → Try sample comparison (`/compare`)**: Compare two sample snapshots, switch baselines, and inspect point deltas and `"Not measured"` categories.
+  - **Bug Assistant → Try sample (`/bug-assistant`)**: Edit the **Sample draft** title/behaviour fields and export via **Copy Markdown** or **Download .md** (`bug-report.md`).
 
 ## How It Works
 
