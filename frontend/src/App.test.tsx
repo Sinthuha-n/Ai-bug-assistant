@@ -6,6 +6,7 @@ import App from './App'
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  window.history.replaceState(null, '', '/')
 })
 
 const sampleResponse = {
@@ -23,7 +24,7 @@ async function generateDraftInUi() {
     }),
   )
 
-  render(<App />)
+  render(<App initialRoute="/bug-assistant" />)
 
   const reportInput = screen.getByLabelText('Rough Bug Report')
   fireEvent.change(reportInput, { target: { value: 'Board broke on refresh' } })
@@ -107,7 +108,7 @@ describe('App Markdown export', () => {
 
   it('loads Sample draft without calling API and exports edited sample draft', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    render(<App />)
+    render(<App initialRoute="/bug-assistant" />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Try sample' }))
 
@@ -141,7 +142,7 @@ describe('App Markdown export', () => {
 
   it('hides Generate Draft in demo mode, shows local backend note, and exports edited sample', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    render(<App isDemoMode={true} />)
+    render(<App isDemoMode={true} initialRoute="/bug-assistant" />)
 
     expect(screen.queryByRole('button', { name: 'Generate Draft' })).toBeNull()
     expect(
@@ -220,7 +221,7 @@ describe('App Markdown export', () => {
         return Promise.reject(new Error(`Unexpected fetch: ${url}`))
       })
 
-    render(<App />)
+    render(<App initialRoute="/bug-assistant" />)
 
     fireEvent.change(screen.getByLabelText('Rough Bug Report'), {
       target: { value: 'Board broke on refresh' },
@@ -311,7 +312,7 @@ describe('App Markdown export', () => {
       return Promise.reject(new Error(`Unexpected fetch: ${url}`))
     })
 
-    render(<App />)
+    render(<App initialRoute="/bug-assistant" />)
 
     fireEvent.change(screen.getByLabelText('Rough Bug Report'), {
       target: { value: 'Board broke' },
@@ -386,7 +387,7 @@ describe('App Markdown export', () => {
         return Promise.reject(new Error(`Unexpected fetch: ${url}`))
       })
 
-    render(<App />)
+    render(<App initialRoute="/bug-assistant" />)
 
     fireEvent.change(screen.getByLabelText('Rough Bug Report'), {
       target: { value: 'Board broke' },
@@ -479,7 +480,7 @@ describe('App Markdown export', () => {
         return Promise.reject(new Error(`Unexpected fetch: ${url}`))
       })
 
-    render(<App />)
+    render(<App initialRoute="/bug-assistant" />)
 
     fireEvent.change(screen.getByLabelText('Rough Bug Report'), {
       target: { value: 'Board broke' },
@@ -519,7 +520,7 @@ describe('App Markdown export', () => {
 
   it('allows signed-out users to use Try sample in hosted mode while disabling live AI generation', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    render(<App isHostedMode={true} initialAuthSession={null} />)
+    render(<App isHostedMode={true} initialAuthSession={null} initialRoute="/bug-assistant" />)
 
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
     expect(screen.getByText(/Sign in to generate or refine live AI drafts/i)).toBeTruthy()
@@ -568,6 +569,7 @@ describe('App Markdown export', () => {
 
     render(
       <App
+        initialRoute="/bug-assistant"
         isHostedMode={true}
         apiBaseUrl="https://api.example.com"
         initialAuthSession={{ token: 'jwt-token-123', label: 'dev@example.com' }}
@@ -600,5 +602,60 @@ describe('App Markdown export', () => {
     )
     expect((draftCall![1]!.headers as Record<string, string>).Authorization).toBe('Bearer jwt-token-123')
     expect((refineCall![1]!.headers as Record<string, string>).Authorization).toBe('Bearer jwt-token-123')
+  })
+})
+
+describe('Toolkit navigation and Complexity Analyzer', () => {
+  it('renders Home at / with disabled Analyze button and navigates Home -> Try sample -> category evidence', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    render(<App />)
+
+    expect(
+      screen.getByRole('heading', { name: 'Software Project Complexity Analyzer' }),
+    ).toBeTruthy()
+    expect(screen.getByLabelText('GitHub repository URL')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Analyze' }) as HTMLButtonElement).disabled).toBe(true)
+
+    const homeNav = screen.getByRole('link', { name: 'Home' })
+    expect(homeNav.getAttribute('aria-current')).toBe('page')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try sample' }))
+
+    expect(window.location.pathname).toBe('/analyzer')
+    expect(screen.getByText('Sample analysis')).toBeTruthy()
+    expect(screen.getByText('Not measured')).toBeTruthy()
+
+    const authCategoryButton = screen.getByRole('button', {
+      name: /Authentication & Access Control/i,
+    })
+    fireEvent.click(authCategoryButton)
+
+    const evidencePanel = screen.getByLabelText('Category evidence')
+    expect(evidencePanel.textContent).toContain('3 files')
+    expect(evidencePanel.textContent).toContain('SecurityConfig.java')
+    expect(evidencePanel.textContent).toContain('Observed signal: OAuth2 JWT + per-user quota')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('supports Compare empty state, Bug Assistant heading, direct URLs, and popstate navigation', () => {
+    window.history.replaceState(null, '', '/compare')
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'Compare Repositories' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Compare' }).getAttribute('aria-current')).toBe('page')
+
+    fireEvent.click(screen.getByRole('link', { name: 'View sample analysis' }))
+    expect(window.location.pathname).toBe('/analyzer')
+    expect(screen.getByText('Sample analysis')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Bug Assistant' }))
+    expect(window.location.pathname).toBe('/bug-assistant')
+    expect(screen.getByRole('heading', { name: 'AI Bug Assistant' })).toBeTruthy()
+    expect(screen.queryByText('Planora')).toBeNull()
+
+    // Simulate browser back to /analyzer
+    window.history.replaceState(null, '', '/analyzer')
+    fireEvent(window, new PopStateEvent('popstate'))
+    expect(screen.getByText('Sample analysis')).toBeTruthy()
   })
 })
