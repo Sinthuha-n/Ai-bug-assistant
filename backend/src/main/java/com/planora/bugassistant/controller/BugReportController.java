@@ -2,6 +2,7 @@ package com.planora.bugassistant.controller;
 
 import com.planora.bugassistant.dto.DraftBugReportRequest;
 import com.planora.bugassistant.dto.DraftBugReportResponse;
+import com.planora.bugassistant.dto.RefineDraftRequest;
 import com.planora.bugassistant.service.BugReportDraftService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,5 +23,10 @@ public class BugReportController {
     @PostMapping("/draft")
     public DraftBugReportResponse generateDraft(@Valid @RequestBody DraftBugReportRequest request) {
         return draftService.generateDraft(request.reportText());
+    }
+
+    @PostMapping("/refine")
+    public DraftBugReportResponse refineDraft(@Valid @RequestBody RefineDraftRequest request) {
+        return draftService.refineDraft(request);
     }
 }

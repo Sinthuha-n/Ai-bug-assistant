@@ -232,3 +232,56 @@ body {
   background-color: #f9fafb;
   border-color: #9ca3af;
 }
+
+.questions-answer-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: #374151;
+}
+
+.question-item + .question-item {
+  margin-top: 0.75rem;
+}
+
+.answer-input {
+  margin-top: 0.4rem;
+}
+
+.refine-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.875rem;
+}
+
+.preview-panel {
+  padding: 1.25rem;
+  background-color: #f9fafb;
+  border: 1px solid #c7d2fe;
+  border-radius: 10px;
+}
+
+.preview-panel h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.preview-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.preview-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #4b5563;
+}
+
+.preview-value {
+  margin: 0.2rem 0 0;
+  color: #111827;
+}

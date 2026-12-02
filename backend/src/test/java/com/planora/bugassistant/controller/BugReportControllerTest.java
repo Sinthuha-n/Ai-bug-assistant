@@ -1,5 +1,6 @@
 package com.planora.bugassistant.controller;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -96,5 +97,59 @@ class BugReportControllerTest {
                         .content("{\"reportText\":\"Board work aagala\"}"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.message").value("OpenAI API key is not configured on the backend."));
+    }
+
+    @Test
+    void refineDraft_returnsRefinedDraftForValidRequest() throws Exception {
+        DraftBugReportResponse refined = new DraftBugReportResponse(
+                "Task reverts to To Do on Chrome after refreshing board",
+                "Moving a task to In Progress reverts to To Do after refreshing in Chrome.",
+                "The task should remain in In Progress after refreshing.",
+                List.of("Does this happen every time?")
+        );
+        when(draftService.refineDraft(any())).thenReturn(refined);
+
+        mockMvc.perform(post("/api/bug-reports/refine")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "reportText": "moved card to in progress, refreshed page",
+                                  "currentDraft": {
+                                    "title": "Task reverts to To Do",
+                                    "actualBehaviour": "Moving a task to In Progress reverts to To Do.",
+                                    "expectedBehaviour": "The task should remain in In Progress after refreshing.",
+                                    "missingQuestions": ["Which browser were you using?", "Does this happen every time?"]
+                                  },
+                                  "answers": [
+                                    {"question": "Which browser were you using?", "answer": "Chrome 131"}
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Task reverts to To Do on Chrome after refreshing board"))
+                .andExpect(jsonPath("$.missingQuestions.length()").value(1))
+                .andExpect(jsonPath("$.missingQuestions[0]").value("Does this happen every time?"));
+    }
+
+    @Test
+    void refineDraft_returnsBadRequestWhenAnswersAreEmpty() throws Exception {
+        mockMvc.perform(post("/api/bug-reports/refine")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "reportText": "moved card to in progress",
+                                  "currentDraft": {
+                                    "title": "Task reverts to To Do",
+                                    "actualBehaviour": "Moving a task to In Progress reverts to To Do.",
+                                    "expectedBehaviour": "",
+                                    "missingQuestions": ["Which browser were you using?"]
+                                  },
+                                  "answers": []
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("answers must not be empty"));
+
+        verifyNoInteractions(draftService);
     }
 }

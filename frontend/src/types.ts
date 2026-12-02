@@ -4,3 +4,8 @@ export interface DraftBugReportResponse {
   expectedBehaviour: string;
   missingQuestions: string[];
 }
+
+export interface QuestionAnswer {
+  question: string;
+  answer: string;
+}
