@@ -1,0 +1,128 @@
+import { useState } from 'react'
+import { SAMPLE_ANALYSIS } from '../sampleAnalysis'
+
+export function AnalyzerPage() {
+  const [selectedCategoryId, setSelectedCategoryId] = useState(
+    SAMPLE_ANALYSIS.categories[0].id,
+  )
+
+  const selectedCategory =
+    SAMPLE_ANALYSIS.categories.find((cat) => cat.id === selectedCategoryId) ??
+    SAMPLE_ANALYSIS.categories[0]
+
+  return (
+    <div className="layout">
+      <section className="card">
+        <div className="draft-header">
+          <div>
+            <h1>Project Complexity Analysis</h1>
+            <p className="subtitle repo-name">{SAMPLE_ANALYSIS.repository}</p>
+          </div>
+          <span className="badge">Sample analysis</span>
+        </div>
+
+        <div className="analyzer-overview">
+          <div className="score-box">
+            <span className="preview-label">Overall Score</span>
+            <p className="score-value">
+              {SAMPLE_ANALYSIS.overallScore}
+              <span className="score-max"> / 100</span>
+            </p>
+            <span className="badge badge-band">{SAMPLE_ANALYSIS.difficultyBand}</span>
+          </div>
+
+          <div className="stack-box">
+            <span className="preview-label">Detected Stack</span>
+            <div className="stack-pills">
+              {SAMPLE_ANALYSIS.stack.map((tech) => (
+                <span key={tech} className="stack-pill">
+                  {tech}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="analyzer-grid">
+        <section className="card" aria-label="Complexity categories">
+          <h2 className="section-heading">Categories</h2>
+          <div className="category-list" role="list">
+            {SAMPLE_ANALYSIS.categories.map((category) => {
+              const isSelected = category.id === selectedCategory.id
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  className={`category-item ${isSelected ? 'category-item-selected' : ''}`}
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedCategoryId(category.id)}
+                >
+                  <div className="category-row">
+                    <span className="category-name">{category.name}</span>
+                    <span className="category-score">
+                      {category.status === 'not_measured'
+                        ? 'Not measured'
+                        : `${category.score} / 100`}
+                    </span>
+                  </div>
+                  <div className="bar-track" aria-hidden="true">
+                    <div
+                      className={`bar-fill ${
+                        category.status === 'not_measured' ? 'bar-fill-muted' : ''
+                      }`}
+                      style={{
+                        width:
+                          category.status === 'not_measured' || category.score === null
+                            ? '0%'
+                            : `${category.score}%`,
+                      }}
+                    />
+                  </div>
+                  {category.observedSignal && (
+                    <span className="signal-tag">{category.observedSignal}</span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </section>
+
+        <section className="card" aria-label="Category evidence">
+          <div className="draft-header">
+            <h2>{selectedCategory.name}</h2>
+            <span className="badge">
+              {selectedCategory.status === 'not_measured'
+                ? 'Not measured'
+                : `${selectedCategory.score} / 100`}
+            </span>
+          </div>
+
+          <p className="subtitle">{selectedCategory.summary}</p>
+
+          {selectedCategory.observedSignal && (
+            <p className="observed-callout">{selectedCategory.observedSignal}</p>
+          )}
+
+          <div className="evidence-list">
+            {selectedCategory.evidence.map((item) => (
+              <div key={item.label} className="evidence-group">
+                <div className="evidence-header">
+                  <strong>{item.label}</strong>
+                  <span className="evidence-count">{item.count}</span>
+                </div>
+                <ul className="evidence-paths">
+                  {item.paths.map((filePath) => (
+                    <li key={filePath}>
+                      <code>{filePath}</code>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}
