@@ -22,3 +22,9 @@ export interface SimilarIssuesResponse {
   searchMode: string;
   matches: SimilarIssueMatch[];
 }
+
+export interface PublishGitHubIssueResponse {
+  issueNumber: number;
+  url: string;
+  repository: string;
+}

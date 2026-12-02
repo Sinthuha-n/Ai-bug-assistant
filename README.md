@@ -55,6 +55,14 @@ export OPENAI_MODEL="gpt-4o-mini"
 - `OPENAI_EMBEDDING_MODEL` (optional, defaults to `text-embedding-3-small`): OpenAI embedding model used when `pgvector` is available.
 - `DB_URL`, `DB_USER`, `DB_PASSWORD` (optional): PostgreSQL connection settings (default: `jdbc:postgresql://localhost:5432/bug_assistant`).
 - `SEMANTIC_SEARCH_ENABLED` (optional, defaults to `true`): set to `false` to force PostgreSQL full-text search.
+- `GITHUB_TOKEN` (optional, required for publishing): GitHub fine-grained personal access token scoped to your test repository with **Issues: Read and write** permission.
+- `GITHUB_ALLOWED_REPOSITORIES` (optional, required for publishing): Comma-separated allowlist of `owner/repo` repositories (e.g., `your-user/bug-assistant-test`).
+
+To create a fine-grained GitHub token for a dedicated test repository:
+1. Open GitHub **Settings → Developer settings → Personal access tokens → Fine-grained tokens**.
+2. Restrict **Repository access** to **Only select repositories** and choose your dedicated test repository.
+3. Under **Repository permissions**, grant **Issues: Read and write** (and leave all other permissions unset).
+4. Export `GITHUB_TOKEN` and `GITHUB_ALLOWED_REPOSITORIES` in the backend terminal only (never in `frontend/` or Git).
 
 Create the PostgreSQL database before starting the backend:
 
@@ -88,6 +96,8 @@ Open `http://localhost:5173`, paste a rough bug report (e.g., `Board work aagala
 - `POST /api/issues/import` — Imports or updates existing issues in PostgreSQL by `(projectId, issueId)`.
 - `POST /api/issues/similar` — Returns up to 3 **Potential duplicates** scoped to `projectId` (uses `pgvector` semantic search when available, falling back to PostgreSQL full-text search).
 - `GET /api/projects` — Lists imported `projectId` values.
+- `GET /api/github/repositories` — Lists allowed `owner/repo` destinations configured on the backend.
+- `POST /api/github/issues` — Publishes an issue to an allowlisted GitHub repository after explicit user confirmation in the UI (shows destination repository, edited title, and Markdown body without repeating the title).
 
 ### Importing Issues
 

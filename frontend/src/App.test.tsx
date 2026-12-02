@@ -337,6 +337,7 @@ describe('App Markdown export', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try sample' }))
     expect(screen.queryByRole('button', { name: 'Refine Draft' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Find similar issues' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Publish to GitHub' })).toBeNull()
   })
 
   it('searches potential duplicates for the edited draft and selected project, and shows empty state', async () => {
@@ -429,5 +430,90 @@ describe('App Markdown export', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Find similar issues' }))
 
     expect(await screen.findByText('No similar issues found in this project.')).toBeTruthy()
+  })
+
+  it('previews and publishes edited draft to GitHub after explicit confirmation', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        if (url === '/api/bug-reports/draft') {
+          return Promise.resolve(
+            new Response(JSON.stringify(sampleResponse), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          )
+        }
+        if (url === '/api/projects') {
+          return Promise.resolve(
+            new Response(JSON.stringify([]), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          )
+        }
+        if (url === '/api/github/repositories') {
+          return Promise.resolve(
+            new Response(JSON.stringify(['acme/bug-test']), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          )
+        }
+        if (url === '/api/github/issues') {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                issueNumber: 42,
+                url: 'https://github.com/acme/bug-test/issues/42',
+                repository: 'acme/bug-test',
+              }),
+              {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+              },
+            ),
+          )
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${url}`))
+      })
+
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText('Rough Bug Report'), {
+      target: { value: 'Board broke' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Draft' }))
+
+    const titleInput = (await screen.findByLabelText('Title')) as HTMLInputElement
+    fireEvent.change(titleInput, { target: { value: 'Edited GitHub Issue Title' } })
+
+    await screen.findByRole('option', { name: 'acme/bug-test' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }))
+
+    const preview = await screen.findByLabelText('GitHub publish preview')
+    expect(preview.textContent).toContain('acme/bug-test')
+    expect(preview.textContent).toContain('Edited GitHub Issue Title')
+    expect(preview.textContent).toContain('## Actual behaviour')
+    expect(preview.textContent).not.toContain('# Edited GitHub Issue Title')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm & Create Issue' }))
+
+    const statusBanner = await screen.findByRole('status')
+    expect(statusBanner.textContent).toContain('#42')
+    const issueLink = screen.getByRole('link', {
+      name: 'https://github.com/acme/bug-test/issues/42',
+    }) as HTMLAnchorElement
+    expect(issueLink.href).toBe('https://github.com/acme/bug-test/issues/42')
+
+    const publishCall = fetchSpy.mock.calls.find(([url]) => url === '/api/github/issues')
+    expect(publishCall).toBeTruthy()
+    const payload = JSON.parse(publishCall![1]!.body as string)
+    expect(payload.repository).toBe('acme/bug-test')
+    expect(payload.title).toBe('Edited GitHub Issue Title')
+    expect(payload.body).toContain('## Actual behaviour')
+    expect(payload.body).not.toContain('# Edited GitHub Issue Title')
   })
 })
