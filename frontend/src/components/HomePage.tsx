@@ -1,22 +1,56 @@
-import { useState } from 'react'
+import type { FormEvent } from 'react'
 import type { ToolkitRoute } from '../router'
 
-interface HomePageProps {
-  onNavigate: (route: ToolkitRoute) => void
+const GITHUB_REPO_URL_PATTERN =
+  /^https?:\/\/(?:www\.)?github\.com\/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]+?(?:\.git)?\/?$/i
+
+export function isValidGitHubRepoUrl(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.includes('?') || trimmed.includes('#')) {
+    return false
+  }
+  return GITHUB_REPO_URL_PATTERN.test(trimmed)
 }
 
-export function HomePage({ onNavigate }: HomePageProps) {
-  const [repoUrl, setRepoUrl] = useState('')
+interface HomePageProps {
+  repoUrl: string
+  onRepoUrlChange: (value: string) => void
+  onAnalyze: () => void
+  onTrySample: () => void
+  onNavigate: (route: ToolkitRoute) => void
+  isDemoMode: boolean
+  isInspecting: boolean
+  inspectError: string | null
+}
+
+export function HomePage({
+  repoUrl,
+  onRepoUrlChange,
+  onAnalyze,
+  onTrySample,
+  onNavigate,
+  isDemoMode,
+  isInspecting,
+  inspectError,
+}: HomePageProps) {
+  const canAnalyze = !isDemoMode && isValidGitHubRepoUrl(repoUrl) && !isInspecting
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (canAnalyze) {
+      onAnalyze()
+    }
+  }
 
   return (
     <div className="layout">
       <section className="card hero-card">
         <h1>Software Project Complexity Analyzer</h1>
         <p className="subtitle">
-          Inspect repository architecture, external integrations, data layers, and observed security signals before diving into a codebase.
+          Inspect a public GitHub repository snapshot or explore a sample complexity analysis before diving into a codebase.
         </p>
 
-        <div className="stack home-form">
+        <form onSubmit={handleSubmit} className="stack home-form">
           <div>
             <label htmlFor="repo-url" className="label">
               GitHub repository URL
@@ -27,31 +61,47 @@ export function HomePage({ onNavigate }: HomePageProps) {
               className="input"
               placeholder="https://github.com/owner/repository"
               value={repoUrl}
-              onChange={(event) => setRepoUrl(event.target.value)}
+              onChange={(event) => onRepoUrlChange(event.target.value)}
             />
           </div>
 
           <div className="actions home-actions">
             <button
               type="button"
-              className="button-primary"
-              onClick={() => onNavigate('/analyzer')}
+              className={isDemoMode ? 'button-primary' : 'button-secondary'}
+              onClick={onTrySample}
+              disabled={isInspecting}
             >
               Try sample
             </button>
             <button
-              type="button"
-              className="button-secondary"
-              disabled
+              type="submit"
+              className={isDemoMode ? 'button-secondary' : 'button-primary'}
+              disabled={!canAnalyze}
             >
-              Analyze
+              {isInspecting ? 'Analyzing...' : 'Analyze'}
             </button>
           </div>
 
-          <p className="demo-note">
-            Live GitHub repository analysis is coming in the next milestone. Use <strong>Try sample</strong> to explore a full sample report now.
-          </p>
-        </div>
+          {isDemoMode ? (
+            <p className="demo-note">
+              Static demo mode: live repository inspection is available when running the backend locally. Use <strong>Try sample</strong> to explore a sample report.
+            </p>
+          ) : (
+            <p className="demo-note">
+              Enter a public <code>https://github.com/owner/repo</code> URL to inspect its default-branch snapshot, or click <strong>Try sample</strong>.
+            </p>
+          )}
+        </form>
+
+        {inspectError && (
+          <div className="error-banner" role="alert">
+            <div>
+              <strong>Could not inspect repository</strong>
+              <p>{inspectError}</p>
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="card shortcut-card" aria-label="Developer tools">

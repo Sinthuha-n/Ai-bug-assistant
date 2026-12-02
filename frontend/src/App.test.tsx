@@ -658,4 +658,80 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     fireEvent(window, new PopStateEvent('popstate'))
     expect(screen.getByText('Sample analysis')).toBeTruthy()
   })
+
+  it('validates GitHub URL and displays live repository snapshot in Analyzer', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          repository: 'octocat/Hello-World',
+          defaultBranch: 'main',
+          commitSha: '7fd1a60b01f91b314f59955a4e4d4e80d8edf11d',
+          shortSha: '7fd1a60',
+          totalFilesReturned: 2,
+          truncated: true,
+          truncationNotice: 'GitHub truncated the repository tree response due to repository size.',
+          files: [
+            { path: 'README.md', size: 1536 },
+            { path: 'src/index.ts', size: 420 },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+
+    render(<App />)
+
+    const repoInput = screen.getByLabelText('GitHub repository URL') as HTMLInputElement
+    const analyzeButton = screen.getByRole('button', { name: 'Analyze' }) as HTMLButtonElement
+
+    fireEvent.change(repoInput, { target: { value: 'https://github.com/octocat/Hello-World/tree/main' } })
+    expect(analyzeButton.disabled).toBe(true)
+
+    fireEvent.change(repoInput, { target: { value: 'https://github.com/octocat/Hello-World' } })
+    expect(analyzeButton.disabled).toBe(false)
+
+    fireEvent.click(analyzeButton)
+
+    const snapshot = await screen.findByLabelText('Live repository snapshot')
+    expect(snapshot.textContent).toContain('octocat/Hello-World')
+    expect(snapshot.textContent).toContain('main')
+    expect(snapshot.textContent).toContain('7fd1a60')
+    expect(snapshot.textContent).toContain('Not measured')
+    expect(snapshot.textContent).toContain('Live snapshot')
+    expect(snapshot.textContent).toContain('Incomplete tree:')
+
+    const fileList = screen.getByLabelText('Repository files')
+    expect(fileList.textContent).toContain('README.md')
+    expect(fileList.textContent).toContain('1.5 KB')
+    expect(fileList.textContent).toContain('src/index.ts')
+    expect(fileList.textContent).toContain('420 B')
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('preserves repository URL on inspection error and keeps Analyze disabled in demo mode', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'Repository was not found or is not publicly accessible.' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    render(<App />)
+
+    const repoInput = screen.getByLabelText('GitHub repository URL') as HTMLInputElement
+    fireEvent.change(repoInput, { target: { value: 'https://github.com/octocat/missing' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Repository was not found')
+    expect(repoInput.value).toBe('https://github.com/octocat/missing')
+    expect(window.location.pathname).toBe('/')
+
+    cleanup()
+    render(<App isDemoMode={true} />)
+    const demoInput = screen.getByLabelText('GitHub repository URL') as HTMLInputElement
+    fireEvent.change(demoInput, { target: { value: 'https://github.com/octocat/Hello-World' } })
+    expect((screen.getByRole('button', { name: 'Analyze' }) as HTMLButtonElement).disabled).toBe(true)
+  })
 })

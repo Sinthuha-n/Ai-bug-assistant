@@ -1,10 +1,105 @@
 import { useState } from 'react'
 import { SAMPLE_ANALYSIS } from '../sampleAnalysis'
+import type { RepositoryInspectResponse } from '../types'
 
-export function AnalyzerPage() {
+interface AnalyzerPageProps {
+  inspectedRepo?: RepositoryInspectResponse | null
+  onShowSample?: () => void
+}
+
+function formatBytes(size: number | null): string {
+  if (size === null || size === undefined) {
+    return '—'
+  }
+  if (size < 1024) {
+    return `${size} B`
+  }
+  if (size < 1024 * 1024) {
+    return `${(size / 1024).toFixed(1)} KB`
+  }
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`
+}
+
+export function AnalyzerPage({ inspectedRepo, onShowSample }: AnalyzerPageProps) {
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     SAMPLE_ANALYSIS.categories[0].id,
   )
+
+  if (inspectedRepo) {
+    return (
+      <div className="layout">
+        <section className="card" aria-label="Live repository snapshot">
+          <div className="draft-header">
+            <div>
+              <h1>Repository Snapshot</h1>
+              <p className="subtitle repo-name">{inspectedRepo.repository}</p>
+            </div>
+            <span className="badge">Live snapshot</span>
+          </div>
+
+          <div className="snapshot-meta">
+            <div className="meta-chip">
+              <span className="preview-label">Default Branch</span>
+              <p className="meta-value"><code>{inspectedRepo.defaultBranch}</code></p>
+            </div>
+            <div className="meta-chip">
+              <span className="preview-label">Commit SHA</span>
+              <p className="meta-value" title={inspectedRepo.commitSha}>
+                <code>{inspectedRepo.shortSha}</code>
+              </p>
+            </div>
+            <div className="meta-chip">
+              <span className="preview-label">Files Listed</span>
+              <p className="meta-value">{inspectedRepo.totalFilesReturned}</p>
+            </div>
+            <div className="meta-chip">
+              <span className="preview-label">Complexity Score</span>
+              <p className="meta-value">Not measured</p>
+            </div>
+          </div>
+
+          <p className="demo-note snapshot-note">
+            Complexity scoring for real repositories is coming in the next milestone. Only repository metadata and non-generated file paths are shown here.
+          </p>
+
+          {inspectedRepo.truncated && (
+            <div className="warning-banner" role="status">
+              <strong>Incomplete tree:</strong>{' '}
+              {inspectedRepo.truncationNotice || 'The repository file list was truncated.'}
+            </div>
+          )}
+
+          {onShowSample && (
+            <div className="snapshot-actions">
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={onShowSample}
+              >
+                View sample analysis
+              </button>
+            </div>
+          )}
+        </section>
+
+        <section className="card" aria-label="Repository files">
+          <h2 className="section-heading">Files ({inspectedRepo.files.length})</h2>
+          {inspectedRepo.files.length > 0 ? (
+            <ul className="file-list">
+              {inspectedRepo.files.map((file) => (
+                <li key={file.path} className="file-row">
+                  <code className="file-path">{file.path}</code>
+                  <span className="file-size">{formatBytes(file.size)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="empty-questions">No non-generated files found in this snapshot.</p>
+          )}
+        </section>
+      </div>
+    )
+  }
 
   const selectedCategory =
     SAMPLE_ANALYSIS.categories.find((cat) => cat.id === selectedCategoryId) ??
