@@ -1,32 +1,42 @@
 # Planora AI Bug Report Assistant
 
-Turns rough bug reports—including vague or mixed Tamil-English notes—into structured, editable English issue drafts with targeted follow-up questions and one-click Markdown export.
+Turns rough bug reports—including vague or mixed Tamil-English notes—into structured, editable English issue drafts with targeted follow-up questions and Markdown export.
 
-## Project Overview
+## Tech Stack
 
-- **Frontend (`frontend/`)**: React + TypeScript + Vite UI with an offline **Try sample** mode, live **Generate Draft** flow, editable ticket fields, and **Copy Markdown** / **Download .md** (`bug-report.md`) export.
-- **Backend (`backend/`)**: Spring Boot service exposing `POST /api/bug-reports/draft` backed by the OpenAI Structured Outputs API (`json_schema`).
-- **Evaluation (`eval/`)**: 15 synthetic bug reports (`eval/cases.json`), a guarded runner script (`eval/run-eval.mjs`), and a manual scoring checklist (`eval/REVIEW_CHECKLIST.md`).
+- **Frontend:** React, TypeScript, Vite
+- **Backend:** Java 21, Spring Boot, Maven Wrapper, Bean Validation
+- **AI Integration:** OpenAI Chat Completions API with Structured Outputs (`json_schema`)
+- **Testing & Evaluation:** JUnit 5 / MockMvc / MockRestServiceServer, Vitest / Testing Library, Node evaluation runner
+
+## Try the Demo
+
+- **Public Demo URL:** Pending deployment (see [Deploying Static Demo (Vercel)](#deploying-static-demo-vercel) below to publish to Vercel).
+- **Local Demo Preview (no backend or API key required):**
+
+  ```bash
+  cd frontend
+  npm install
+  npm run build:demo
+  npm run preview
+  ```
+
+  Open the preview URL, click **Try sample**, edit any field in the **Sample draft**, and export via **Copy Markdown** or **Download .md** (`bug-report.md`).
+
+## How It Works
+
+**Rough report → Structured AI draft → Human review → Markdown export**
+
+1. **Rough report:** Paste an unstructured, vague, or mixed Tamil-English bug report.
+2. **Structured AI draft:** In live mode, the Spring Boot backend calls the OpenAI API with a strict JSON schema to produce a concise English `title`, `actualBehaviour`, `expectedBehaviour` (or `""` if unclear), and targeted `missingQuestions`. In the static public demo (`VITE_DEMO_MODE=true`), **Try sample** loads a prewritten **Sample draft** locally with no backend calls.
+3. **Human review:** Edit the title, actual behaviour, and expected behaviour directly in the UI before exporting.
+4. **Markdown export:** Copy formatted Markdown to the clipboard or download `bug-report.md` (empty sections are omitted).
 
 ## Prerequisites
 
-- **Node.js 18+** and **npm** (required for both demo mode and live mode)
-- **Java 21** (required only for running the Spring Boot backend)
-- An **OpenAI API key** (required only for live AI generation)
-
-## Quick Demo (No Backend or API Key Needed)
-
-1. Start only the frontend:
-
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-
-2. Open `http://localhost:5173` in your browser.
-3. Click **Try sample** to load a realistic sample bug report and its prewritten **Sample draft** locally without calling the backend.
-4. Edit **Title**, **Actual Behaviour**, or **Expected Behaviour**, then click **Copy Markdown** or **Download .md** to export `bug-report.md`.
+- **Node.js 18+** and **npm** (for the React + Vite frontend and evaluation script)
+- **Java 21** (for the Spring Boot backend; Maven Wrapper is included in `backend/`)
+- An **OpenAI API key** (for live AI generation)
 
 ## Live AI Generation (Two Terminals)
 
@@ -93,10 +103,10 @@ The task should stay in In Progress after refreshing.
 
 ## Evaluation
 
-An evaluation suite of 15 synthetic bug reports (detailed, vague, and mixed Tamil-English across web, mobile, and backend) lives in `eval/cases.json`.
+An evaluation suite of 15 synthetic bug reports (detailed, vague, and mixed Tamil-English across web, mobile, and backend) lives in [`eval/cases.json`](./eval/cases.json).
 
 1. Start the backend with `OPENAI_API_KEY` set.
-2. Run the evaluation script with the explicit `--run` flag (required so paid provider calls are never triggered accidentally):
+2. Run [`eval/run-eval.mjs`](./eval/run-eval.mjs) with the explicit `--run` flag (required so paid provider calls are never triggered accidentally):
 
    ```bash
    node eval/run-eval.mjs --run
@@ -106,7 +116,7 @@ An evaluation suite of 15 synthetic bug reports (detailed, vague, and mixed Tami
    - `--url <endpoint>`: override the target endpoint (defaults to `http://localhost:8080/api/bug-reports/draft`)
    - `--out <path>`: override the output JSON path (defaults to `eval/results/latest.json`, which is gitignored)
 
-3. Review the saved responses in `eval/results/latest.json` against `eval/cases.json` using the three checks in `eval/REVIEW_CHECKLIST.md` (preserving key facts, adding no unsupported facts, and asking useful follow-up questions; API failures are counted separately and equivalent phrasing is accepted).
+3. Score the saved responses in `eval/results/latest.json` against [`eval/cases.json`](./eval/cases.json) using the three checks in [`eval/REVIEW_CHECKLIST.md`](./eval/REVIEW_CHECKLIST.md) (preserving key facts, adding no unsupported facts, and asking useful follow-up questions; API failures are counted separately and equivalent phrasing is accepted).
 
 ## Deploying Static Demo (Vercel)
 
@@ -121,11 +131,3 @@ To deploy the frontend as a public static portfolio demo without a backend:
 3. Add the build-time environment variable:
    - `VITE_DEMO_MODE=true`
 4. Deploy. In demo mode, **Try sample**, draft editing, **Copy Markdown**, and **Download .md** work offline, while **Generate Draft** is hidden with a note explaining that live AI generation is available when running the backend locally.
-
-To preview the demo build locally:
-
-```bash
-cd frontend
-npm run build:demo
-npm run preview
-```
