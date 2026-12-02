@@ -27,6 +27,7 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
   const [route, setRoute] = useState<ToolkitRoute>(() =>
     initialRoute ?? normalizeRoute(window.location.pathname),
   )
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [repoUrl, setRepoUrl] = useState('')
   const [isInspecting, setIsInspecting] = useState(false)
   const [inspectError, setInspectError] = useState<string | null>(null)
@@ -43,11 +44,15 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
   }, [])
 
   function navigate(target: ToolkitRoute) {
+    setMobileMenuOpen(false)
     if (target === route && window.location.pathname === target) {
       return
     }
     window.history.pushState(null, '', target)
     setRoute(target)
+    if (typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    }
   }
 
   function handleNavClick(event: MouseEvent<HTMLAnchorElement>, target: ToolkitRoute) {
@@ -240,26 +245,52 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
             <span>Dev Toolkit</span>
           </a>
 
-          <nav className="nav-links" aria-label="Main navigation">
-            {NAV_ITEMS.map((item) => {
-              const isActive = route === item.route
-              return (
-                <a
-                  key={item.route}
-                  href={item.route}
-                  className={`nav-link ${isActive ? 'nav-link-active' : ''}`}
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={(event) => handleNavClick(event, item.route)}
-                >
-                  {item.label}
-                </a>
-              )
-            })}
-          </nav>
+          <button
+            type="button"
+            className="nav-menu-toggle"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="toolkit-primary-nav"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+          >
+            <span className="nav-menu-icon" aria-hidden="true">
+              {mobileMenuOpen ? '✕' : '☰'}
+            </span>
+          </button>
+
+          <div
+            id="toolkit-primary-nav"
+            className={`nav-panel ${mobileMenuOpen ? 'nav-panel-open' : ''}`}
+          >
+            <nav className="nav-links" aria-label="Main navigation">
+              {NAV_ITEMS.map((item) => {
+                const isActive = route === item.route
+                return (
+                  <a
+                    key={item.route}
+                    href={item.route}
+                    className={`nav-link ${isActive ? 'nav-link-active' : ''}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={(event) => handleNavClick(event, item.route)}
+                  >
+                    {item.label}
+                  </a>
+                )
+              })}
+            </nav>
+
+            <button
+              type="button"
+              className="button-primary button-nav-demo"
+              onClick={handleTrySampleAnalysis}
+            >
+              Try demo
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="page">
+      <main className={route === '/' ? 'page page-landing' : 'page'}>
         {route === '/' && (
           <HomePage
             repoUrl={repoUrl}

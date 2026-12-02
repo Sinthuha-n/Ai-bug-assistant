@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 
 afterEach(() => {
@@ -611,8 +611,10 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     render(<App />)
 
     expect(
-      screen.getByRole('heading', { name: 'Understand any codebase at a glance' }),
+      screen.getByRole('heading', { name: 'See what’s inside a codebase.' }),
     ).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Analyze a repo' }).getAttribute('href')).toBe('#analyzer-section')
+    expect(screen.getByRole('button', { name: 'Try demo' })).toBeTruthy()
     expect(screen.getByLabelText('GitHub repository URL')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Analyze' }) as HTMLButtonElement).disabled).toBe(true)
 
@@ -621,14 +623,24 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     expect(preview.textContent).toContain('74')
     expect(preview.textContent).toContain('Moderate–High')
     expect(preview.textContent).toContain('Architecture & Modules')
-    expect(screen.getByRole('link', { name: /Explore sample analysis/i })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Compare repositories/i }).getAttribute('href')).toBe('/compare')
-    expect(screen.getByRole('link', { name: /AI Bug Assistant/i }).getAttribute('href')).toBe('/bug-assistant')
+    expect(preview.textContent).toContain('BugReportController.java')
+    expect(screen.getByRole('link', { name: /Explore full sample result/i }).getAttribute('href')).toBe('/analyzer')
+    expect(screen.getByRole('link', { name: /Open Compare/i }).getAttribute('href')).toBe('/compare')
+    expect(screen.getByRole('link', { name: /Open Bug Assistant/i }).getAttribute('href')).toBe('/bug-assistant')
+    expect(screen.getByRole('link', { name: /GitHub Repo/i }).getAttribute('href')).toBe(
+      'https://github.com/Sinthuha-n/Ai-bug-assistant',
+    )
 
-    const homeNav = screen.getByRole('link', { name: 'Home' })
+    const menuToggle = screen.getByRole('button', { name: 'Open navigation menu' })
+    expect(menuToggle.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(menuToggle)
+    expect(screen.getByRole('button', { name: 'Close navigation menu' }).getAttribute('aria-expanded')).toBe('true')
+
+    const mainNav = screen.getByLabelText('Main navigation')
+    const homeNav = within(mainNav).getByRole('link', { name: 'Home' })
     expect(homeNav.getAttribute('aria-current')).toBe('page')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Try sample' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Try sample' })[0])
 
     expect(window.location.pathname).toBe('/analyzer')
     expect(screen.getByText('Sample analysis')).toBeTruthy()
