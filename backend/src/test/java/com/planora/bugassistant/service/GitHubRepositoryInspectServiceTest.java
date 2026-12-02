@@ -284,4 +284,52 @@ class GitHubRepositoryInspectServiceTest {
         assertThat(huge.truncationNotice()).contains("truncated");
         server.verify();
     }
+
+    @Test
+    void inspectRepository_handlesTemplateBracesAndBracketsInFilePaths() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
+        GitHubRepositoryInspectService service =
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer);
+
+        String commitSha = "deadbeef1234567";
+
+        server.expect(requestTo("https://api.github.com/repos/octocat/braces"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"full_name\":\"octocat/braces\",\"default_branch\":\"main\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.github.com/repos/octocat/braces/branches/main"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"commit\":{\"sha\":\"" + commitSha + "\"}}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.github.com/repos/octocat/braces/git/trees/" + commitSha + "?recursive=1"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(
+                        """
+                        {
+                          "truncated": false,
+                          "tree": [
+                            {"path": "src/routes/{id}.ts", "type": "blob", "size": 32},
+                            {"path": "src/app/[slug]/page.tsx", "type": "blob", "size": 36}
+                          ]
+                        }
+                        """,
+                        MediaType.APPLICATION_JSON
+                ));
+        server.expect(requestTo("https://api.github.com/repos/octocat/braces/contents/src/routes/%7Bid%7D.ts?ref=" + commitSha))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("export const id = 1;\n", MediaType.TEXT_PLAIN));
+        server.expect(requestTo("https://api.github.com/repos/octocat/braces/contents/src/app/%5Bslug%5D/page.tsx?ref=" + commitSha))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("export function Page() { return null; }\n", MediaType.TEXT_PLAIN));
+
+        RepositoryInspectResponse response = service.inspectRepository("https://github.com/octocat/braces");
+
+        assertThat(response.repository()).isEqualTo("octocat/braces");
+        assertThat(response.totalFilesReturned()).isEqualTo(2);
+        Map<String, RepositoryMetric> byId = response.metrics().stream()
+                .collect(Collectors.toMap(RepositoryMetric::id, m -> m));
+        assertThat(byId.get("source_files").value()).isEqualTo(2);
+        assertThat(byId.get("source_files").status()).isEqualTo("MEASURED");
+        server.verify();
+    }
 }
