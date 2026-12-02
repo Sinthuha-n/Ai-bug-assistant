@@ -479,6 +479,7 @@ export function BugAssistantPage({
         )}
       </section>
 
+      <div className="bug-assistant-grid">
       <section className="card">
           <form onSubmit={handleSubmit} className="stack">
             <label htmlFor="report-text" className="label">
@@ -541,7 +542,7 @@ export function BugAssistantPage({
           )}
         </section>
 
-        {draft && (
+        {draft ? (
           <section className="card" aria-label="Generated ticket draft">
             <div className="draft-header">
               <h2>Ticket Draft</h2>
@@ -951,7 +952,15 @@ export function BugAssistantPage({
               )}
             </div>
           </section>
+        ) : (
+          <section className="card" aria-label="Ticket draft placeholder">
+            <h2 className="section-heading">Ticket Draft</h2>
+            <p className="empty-questions">
+              Paste a bug report on the left or click <strong>Try sample</strong> to preview an editable ticket draft, follow-up questions, and Markdown export.
+            </p>
+          </section>
         )}
+      </div>
     </div>
   )
 }
