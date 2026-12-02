@@ -694,6 +694,44 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
               evidencePaths: [],
             },
           ],
+          complexity: {
+            scoringVersion: 'v1.0.0',
+            commitSha: '7fd1a60b01f91b314f59955a4e4d4e80d8edf11d',
+            overallScore: 42,
+            difficultyBand: 'Intermediate',
+            status: 'PROVISIONAL',
+            provisional: true,
+            measuredWeightCoverage: 60,
+            summary: 'Provisional score based on 60% measured weight coverage (partial or unavailable categories excluded).',
+            categories: [
+              {
+                id: 'codebase_size',
+                name: 'Codebase Size',
+                weight: 25,
+                score: 25,
+                status: 'MEASURED',
+                inputs: { sourceFiles: 1, nonblankSourceLines: 40 },
+                explanation: 'Averaged source-file tier (25) and nonblank-line tier (25).',
+                evidencePaths: ['src/index.ts'],
+              },
+              {
+                id: 'api_surface',
+                name: 'API Surface',
+                weight: 20,
+                score: null,
+                status: 'NOT_MEASURED',
+                inputs: { springRoutes: 'Not measured' },
+                explanation: 'Excluded because Spring MVC route detection is not measured.',
+                evidencePaths: [],
+              },
+            ],
+            testObservation: {
+              testFileCount: 0,
+              status: 'MEASURED',
+              note: 'Observation only: test file counts are reported separately and do not affect complexity scoring.',
+              evidencePaths: [],
+            },
+          },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       ),
@@ -713,12 +751,21 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     fireEvent.click(analyzeButton)
 
     const snapshot = await screen.findByLabelText('Live repository snapshot')
+    expect(snapshot.textContent).toContain('Estimated implementation complexity')
     expect(snapshot.textContent).toContain('octocat/Hello-World')
     expect(snapshot.textContent).toContain('main')
     expect(snapshot.textContent).toContain('7fd1a60')
-    expect(snapshot.textContent).toContain('Not measured')
+    expect(snapshot.textContent).toContain('42')
+    expect(snapshot.textContent).toContain('Intermediate')
+    expect(snapshot.textContent).toContain('Provisional (60% coverage)')
     expect(snapshot.textContent).toContain('Live snapshot')
     expect(snapshot.textContent).toContain('Incomplete tree:')
+
+    const categoriesSection = screen.getByLabelText('Complexity categories')
+    expect(categoriesSection.textContent).toContain('Not measured')
+
+    const testObs = screen.getByLabelText('Test observation')
+    expect(testObs.textContent).toContain('Separate observation')
 
     const fileList = screen.getByLabelText('Repository files')
     expect(fileList.textContent).toContain('README.md')

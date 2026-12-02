@@ -11,6 +11,7 @@ public record RepositoryInspectResponse(
         boolean truncated,
         String truncationNotice,
         List<RepositoryFileEntry> files,
-        List<RepositoryMetric> metrics
+        List<RepositoryMetric> metrics,
+        ComplexityScoreResult complexity
 ) {
 }

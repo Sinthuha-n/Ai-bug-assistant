@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.planora.bugassistant.config.GitHubProperties;
+import com.planora.bugassistant.dto.ComplexityScoreResult;
 import com.planora.bugassistant.dto.RepositoryFileEntry;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
 import com.planora.bugassistant.dto.RepositoryMetric;
@@ -57,17 +58,20 @@ public class GitHubRepositoryInspectService {
     private final GitHubProperties properties;
     private final ObjectMapper objectMapper;
     private final RepositoryMetricsAnalyzer metricsAnalyzer;
+    private final ComplexityScoringService scoringService;
 
     public GitHubRepositoryInspectService(
             RestClient githubRestClient,
             GitHubProperties properties,
             ObjectMapper objectMapper,
-            RepositoryMetricsAnalyzer metricsAnalyzer
+            RepositoryMetricsAnalyzer metricsAnalyzer,
+            ComplexityScoringService scoringService
     ) {
         this.githubRestClient = githubRestClient;
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.metricsAnalyzer = metricsAnalyzer;
+        this.scoringService = scoringService;
     }
 
     public RepositoryInspectResponse inspectRepository(String repositoryUrl) {
@@ -157,6 +161,7 @@ public class GitHubRepositoryInspectService {
                 fileContents,
                 contentReadsIncomplete
         );
+        ComplexityScoreResult complexity = scoringService.score(commitSha, metrics);
 
         String shortSha = commitSha.length() >= 7 ? commitSha.substring(0, 7) : commitSha;
         return new RepositoryInspectResponse(
@@ -168,7 +173,8 @@ public class GitHubRepositoryInspectService {
                 truncated,
                 truncationNotice,
                 files,
-                metrics
+                metrics,
+                complexity
         );
     }
 

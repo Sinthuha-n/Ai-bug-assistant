@@ -46,6 +46,37 @@ export interface RepositoryMetric {
   evidencePaths: string[];
 }
 
+export interface ComplexityCategoryScore {
+  id: string;
+  name: string;
+  weight: number;
+  score: number | null;
+  status: string;
+  inputs: Record<string, string | number>;
+  explanation: string;
+  evidencePaths: string[];
+}
+
+export interface TestObservation {
+  testFileCount: number | null;
+  status: string;
+  note: string;
+  evidencePaths: string[];
+}
+
+export interface ComplexityScoreResult {
+  scoringVersion: string;
+  commitSha: string;
+  overallScore: number | null;
+  difficultyBand: string | null;
+  status: string;
+  provisional: boolean;
+  measuredWeightCoverage: number;
+  summary: string;
+  categories: ComplexityCategoryScore[];
+  testObservation: TestObservation;
+}
+
 export interface RepositoryInspectResponse {
   repository: string;
   defaultBranch: string;
@@ -56,4 +87,5 @@ export interface RepositoryInspectResponse {
   truncationNotice: string | null;
   files: RepositoryFileEntry[];
   metrics?: RepositoryMetric[];
+  complexity?: ComplexityScoreResult | null;
 }
