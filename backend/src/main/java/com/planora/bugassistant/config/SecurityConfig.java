@@ -50,6 +50,13 @@ public class SecurityConfig {
         List<String> origins = hostedProperties.normalizedAllowedOrigins();
         if (!origins.isEmpty()) {
             config.setAllowedOrigins(origins);
+        } else if (!hostedProperties.enabled()) {
+            config.setAllowedOrigins(List.of(
+                    "http://localhost:5173",
+                    "http://127.0.0.1:5173",
+                    "http://localhost:4173",
+                    "http://127.0.0.1:4173"
+            ));
         }
         config.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
