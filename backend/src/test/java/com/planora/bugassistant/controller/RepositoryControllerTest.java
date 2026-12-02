@@ -10,6 +10,7 @@ import com.planora.bugassistant.config.HostedProperties;
 import com.planora.bugassistant.config.SecurityConfig;
 import com.planora.bugassistant.dto.RepositoryFileEntry;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
+import com.planora.bugassistant.dto.RepositoryMetric;
 import com.planora.bugassistant.service.GitHubRepositoryInspectService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,8 @@ class RepositoryControllerTest {
                         1,
                         false,
                         null,
-                        List.of(new RepositoryFileEntry("README.md", 512L))
+                        List.of(new RepositoryFileEntry("README.md", 512L)),
+                        List.of(new RepositoryMetric("source_files", "Source Files", 1, "MEASURED", "files", "ok", List.of("README.md")))
                 ));
 
         mockMvc.perform(post("/api/repositories/inspect")

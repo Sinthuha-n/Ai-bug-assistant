@@ -1,10 +1,20 @@
 import { useState } from 'react'
 import { SAMPLE_ANALYSIS } from '../sampleAnalysis'
-import type { RepositoryInspectResponse } from '../types'
+import type { MetricStatus, RepositoryInspectResponse } from '../types'
 
 interface AnalyzerPageProps {
   inspectedRepo?: RepositoryInspectResponse | null
   onShowSample?: () => void
+}
+
+function formatMetricStatus(status: MetricStatus): string {
+  if (status === 'MEASURED') {
+    return 'Measured'
+  }
+  if (status === 'PARTIAL') {
+    return 'Partial'
+  }
+  return 'Not measured'
 }
 
 function formatBytes(size: number | null): string {
@@ -79,6 +89,53 @@ export function AnalyzerPage({ inspectedRepo, onShowSample }: AnalyzerPageProps)
                 View sample analysis
               </button>
             </div>
+          )}
+        </section>
+
+        <section className="card" aria-label="Measured repository metrics">
+          <div className="draft-header">
+            <h2>Repository Metrics</h2>
+            <span className="badge">Commit {inspectedRepo.shortSha}</span>
+          </div>
+
+          {inspectedRepo.metrics && inspectedRepo.metrics.length > 0 ? (
+            <div className="metrics-grid">
+              {inspectedRepo.metrics.map((metric) => (
+                <article key={metric.id} className="metric-card">
+                  <div className="metric-header">
+                    <h3>{metric.label}</h3>
+                    <span
+                      className={`badge ${
+                        metric.status === 'PARTIAL'
+                          ? 'badge-partial'
+                          : metric.status === 'NOT_MEASURED'
+                            ? 'badge-muted'
+                            : ''
+                      }`}
+                    >
+                      {formatMetricStatus(metric.status)}
+                    </span>
+                  </div>
+
+                  <p className="metric-value">
+                    {metric.value === null ? 'Not measured' : `${metric.value} ${metric.unit}`}
+                  </p>
+                  <p className="metric-note">{metric.note}</p>
+
+                  {metric.evidencePaths.length > 0 && (
+                    <ul className="metric-paths">
+                      {metric.evidencePaths.map((path) => (
+                        <li key={path}>
+                          <code>{path}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="empty-questions">No metrics available for this snapshot.</p>
           )}
         </section>
 

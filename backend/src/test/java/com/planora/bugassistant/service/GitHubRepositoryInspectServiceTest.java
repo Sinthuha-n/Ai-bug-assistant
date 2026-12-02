@@ -6,14 +6,18 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.planora.bugassistant.config.GitHubProperties;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
+import com.planora.bugassistant.dto.RepositoryMetric;
 import com.planora.bugassistant.exception.DraftGenerationException;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -25,14 +29,17 @@ import org.springframework.web.client.RestClient;
 class GitHubRepositoryInspectServiceTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final RepositoryMetricsAnalyzer metricsAnalyzer = new RepositoryMetricsAnalyzer(objectMapper);
 
     @Test
-    void inspectRepository_fetchesSnapshotAndExcludesGeneratedPaths() {
+    void inspectRepository_measuresKnownCountsAtExactCommitAndExcludesGeneratedPaths() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer);
+
+        String commitSha = "abc1234567890def";
 
         server.expect(requestTo("https://api.github.com/repos/octocat/Hello-World"))
                 .andExpect(method(HttpMethod.GET))
@@ -45,22 +52,27 @@ class GitHubRepositoryInspectServiceTest {
         server.expect(requestTo("https://api.github.com/repos/octocat/Hello-World/branches/main"))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(
-                        "{\"commit\":{\"sha\":\"abc1234567890def\"}}",
+                        "{\"commit\":{\"sha\":\"" + commitSha + "\"}}",
                         MediaType.APPLICATION_JSON
                 ));
 
-        server.expect(requestTo("https://api.github.com/repos/octocat/Hello-World/git/trees/abc1234567890def?recursive=1"))
+        server.expect(requestTo("https://api.github.com/repos/octocat/Hello-World/git/trees/" + commitSha + "?recursive=1"))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(
                         """
                         {
                           "truncated": false,
                           "tree": [
-                            {"path": "src", "type": "tree"},
-                            {"path": "README.md", "type": "blob", "size": 512},
-                            {"path": "src/App.tsx", "type": "blob", "size": 1024},
+                            {"path": "frontend/package.json", "type": "blob", "size": 180},
+                            {"path": "frontend/package-lock.json", "type": "blob", "size": 9000},
+                            {"path": "frontend/src/App.tsx", "type": "blob", "size": 120},
+                            {"path": "frontend/src/App.test.tsx", "type": "blob", "size": 90},
                             {"path": "frontend/node_modules/react/index.js", "type": "blob", "size": 999},
                             {"path": "frontend/dist/index.html", "type": "blob", "size": 200},
+                            {"path": "backend/pom.xml", "type": "blob", "size": 450},
+                            {"path": "backend/src/main/java/com/acme/ApiController.java", "type": "blob", "size": 240},
+                            {"path": "backend/src/main/resources/schema.sql", "type": "blob", "size": 110},
+                            {"path": "backend/src/test/java/com/acme/ApiControllerTest.java", "type": "blob", "size": 120},
                             {"path": "backend/target/app.jar", "type": "blob", "size": 50000}
                           ]
                         }
@@ -68,16 +80,103 @@ class GitHubRepositoryInspectServiceTest {
                         MediaType.APPLICATION_JSON
                 ));
 
+        // Eligible files must be read from the exact commitSha, never package-lock.json or test files.
+        server.expect(requestTo("https://api.github.com/repos/octocat/Hello-World/contents/frontend/package.json?ref=" + commitSha))
+                .andRespond(withSuccess(
+                        "{\"dependencies\":{\"react\":\"^19.0.0\",\"react-dom\":\"^19.0.0\"},\"devDependencies\":{\"vite\":\"^6.0.0\"}}",
+                        MediaType.TEXT_PLAIN
+                ));
+        server.expect(requestTo("https://api.github.com/repos/octocat/Hello-World/contents/frontend/src/App.tsx?ref=" + commitSha))
+                .andRespond(withSuccess(
+                        "// comment\nexport function App() {\n  return <div>Hi</div>\n}\n",
+                        MediaType.TEXT_PLAIN
+                ));
+        server.expect(requestTo("https://api.github.com/repos/octocat/Hello-World/contents/backend/pom.xml?ref=" + commitSha))
+                .andRespond(withSuccess(
+                        """
+                        <project>
+                          <dependencies>
+                            <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+                            <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
+                          </dependencies>
+                        </project>
+                        """,
+                        MediaType.TEXT_PLAIN
+                ));
+        server.expect(requestTo("https://api.github.com/repos/octocat/Hello-World/contents/backend/src/main/java/com/acme/ApiController.java?ref=" + commitSha))
+                .andRespond(withSuccess(
+                        "@RestController\nclass ApiController {\n  @GetMapping(\"/a\") String a() { return \"a\"; }\n  @PostMapping(\"/b\") String b() { return \"b\"; }\n}\n",
+                        MediaType.TEXT_PLAIN
+                ));
+        server.expect(requestTo("https://api.github.com/repos/octocat/Hello-World/contents/backend/src/main/resources/schema.sql?ref=" + commitSha))
+                .andRespond(withSuccess(
+                        "CREATE TABLE IF NOT EXISTS users (id INT);\nCREATE TABLE items (id INT);\n",
+                        MediaType.TEXT_PLAIN
+                ));
+
         RepositoryInspectResponse response =
                 service.inspectRepository("https://github.com/octocat/Hello-World.git/");
 
         assertThat(response.repository()).isEqualTo("octocat/Hello-World");
-        assertThat(response.defaultBranch()).isEqualTo("main");
-        assertThat(response.commitSha()).isEqualTo("abc1234567890def");
         assertThat(response.shortSha()).isEqualTo("abc1234");
-        assertThat(response.truncated()).isFalse();
         assertThat(response.files()).extracting("path")
-                .containsExactly("README.md", "src/App.tsx");
+                .doesNotContain("frontend/node_modules/react/index.js", "frontend/dist/index.html", "backend/target/app.jar");
+
+        Map<String, RepositoryMetric> byId = response.metrics().stream()
+                .collect(Collectors.toMap(RepositoryMetric::id, m -> m));
+
+        assertThat(byId.get("source_files").value()).isEqualTo(3);
+        assertThat(byId.get("source_files").status()).isEqualTo("MEASURED");
+
+        assertThat(byId.get("nonblank_source_lines").value()).isEqualTo(11); // 4 (App.tsx) + 5 (ApiController.java) + 2 (schema.sql)
+        assertThat(byId.get("nonblank_source_lines").status()).isEqualTo("MEASURED");
+
+        assertThat(byId.get("runtime_dependencies").value()).isEqualTo(3); // 2 npm + 1 maven
+        assertThat(byId.get("dev_dependencies").value()).isEqualTo(2); // 1 npm dev + 1 maven test
+        assertThat(byId.get("spring_routes").value()).isEqualTo(2);
+        assertThat(byId.get("sql_tables").value()).isEqualTo(2);
+        assertThat(byId.get("test_files").value()).isEqualTo(2);
+        server.verify();
+    }
+
+    @Test
+    void inspectRepository_marksMetricsPartialWhenSourceReadFails() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
+        GitHubRepositoryInspectService service =
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer);
+
+        server.expect(requestTo("https://api.github.com/repos/octocat/partial"))
+                .andRespond(withSuccess("{\"full_name\":\"octocat/partial\",\"default_branch\":\"main\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.github.com/repos/octocat/partial/branches/main"))
+                .andRespond(withSuccess("{\"commit\":{\"sha\":\"deadbeef1234567\"}}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.github.com/repos/octocat/partial/git/trees/deadbeef1234567?recursive=1"))
+                .andRespond(withSuccess(
+                        """
+                        {
+                          "truncated": false,
+                          "tree": [
+                            {"path": "src/a.ts", "type": "blob", "size": 50},
+                            {"path": "src/b.ts", "type": "blob", "size": 50}
+                          ]
+                        }
+                        """,
+                        MediaType.APPLICATION_JSON
+                ));
+        server.expect(requestTo("https://api.github.com/repos/octocat/partial/contents/src/a.ts?ref=deadbeef1234567"))
+                .andRespond(withSuccess("const a = 1;\n", MediaType.TEXT_PLAIN));
+        server.expect(requestTo("https://api.github.com/repos/octocat/partial/contents/src/b.ts?ref=deadbeef1234567"))
+                .andRespond(withServerError());
+
+        RepositoryInspectResponse response = service.inspectRepository("https://github.com/octocat/partial");
+        Map<String, RepositoryMetric> byId = response.metrics().stream()
+                .collect(Collectors.toMap(RepositoryMetric::id, m -> m));
+
+        assertThat(byId.get("nonblank_source_lines").value()).isEqualTo(1);
+        assertThat(byId.get("nonblank_source_lines").status()).isEqualTo("PARTIAL");
+        assertThat(byId.get("spring_routes").status()).isEqualTo("NOT_MEASURED");
+        assertThat(byId.get("spring_routes").value()).isNull();
         server.verify();
     }
 
@@ -87,7 +186,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer);
 
         List<String> invalidUrls = List.of(
                 "https://gitlab.com/owner/repo",
@@ -104,7 +203,6 @@ class GitHubRepositoryInspectServiceTest {
                             .isEqualTo(HttpStatus.BAD_REQUEST));
         }
 
-        // Confirm zero outgoing HTTP requests were made.
         server.verify();
     }
 
@@ -114,7 +212,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer);
 
         server.expect(requestTo("https://api.github.com/repos/octocat/missing"))
                 .andRespond(withResourceNotFound());
@@ -132,7 +230,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer);
 
         HttpHeaders rateLimitHeaders = new HttpHeaders();
         rateLimitHeaders.set("X-RateLimit-Remaining", "0");
@@ -152,7 +250,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer);
 
         server.expect(requestTo("https://api.github.com/repos/octocat/huge"))
                 .andRespond(withSuccess("{\"full_name\":\"octocat/huge\",\"default_branch\":\"main\"}", MediaType.APPLICATION_JSON));

@@ -99,7 +99,22 @@ Open `http://localhost:5173`, paste a rough bug report (e.g., `Board work aagala
 - `GET /api/projects` — Lists imported `projectId` values.
 - `GET /api/github/repositories` — Lists allowed `owner/repo` destinations configured on the backend.
 - `POST /api/github/issues` — Publishes an issue to an allowlisted GitHub repository after explicit user confirmation in the UI (shows destination repository, edited title, and Markdown body without repeating the title).
-- `POST /api/repositories/inspect` — Validates a public `https://github.com/owner/repo` URL and returns the canonical repository name, default branch, commit SHA (`shortSha`), and non-generated file tree for that exact commit snapshot.
+- `POST /api/repositories/inspect` — Validates a public `https://github.com/owner/repo` URL and returns the canonical repository name, default branch, commit SHA (`shortSha`), non-generated file tree, and measured metrics for that exact commit snapshot.
+
+### Repository Metrics & Counting Rules
+
+Supported stacks: **React / TypeScript** and **Spring Boot (Java / Kotlin + SQL)**. Files are read as plain text or structured JSON/XML directly from the inspected commit SHA (`?ref=<commitSha>`) and are never executed.
+
+- **Exclusions & Limits:** Excludes `node_modules/`, `dist/`, `target/`, `.git/`, `build/`, `vendor/`, `.next/`, `out/`, `__pycache__/`, `.venv/`, lockfiles (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lockb`), minified files (`*.min.js`, `*.min.css`), and binaries. Content reads are capped at 60 files, 100 KB per file, 1 MB total, and 10 seconds per request.
+- **Measurement Status:** Each metric reports `MEASURED`, `PARTIAL` (when the GitHub tree is truncated, a limit is reached, or a file read fails), or `NOT_MEASURED` (when no applicable files exist or none could be read).
+- **Source Files:** Non-test files with extensions `.ts`, `.tsx`, `.js`, `.jsx`, `.java`, `.kt`, `.sql`, `.css`, `.scss`, `.html`.
+- **Nonblank Source Lines:** Non-whitespace lines (including comments) across readable non-test source files.
+- **Modules:** Distinct `package.json` / `pom.xml` directory roots plus distinct immediate subdirectories under `src/`.
+- **Runtime Dependencies:** Count of keys in `dependencies` in `package.json` plus non-test `<dependency>` blocks in `pom.xml`.
+- **Dev & Test Dependencies:** Count of keys in `devDependencies` in `package.json` plus `<dependency>` blocks with `<scope>test</scope>` in `pom.xml`.
+- **Spring MVC Routes:** Occurrences of `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping`, `@PatchMapping`, and `@RequestMapping` in non-test `.java`/`.kt` files.
+- **SQL Tables:** Case-insensitive `CREATE TABLE` declarations in `.sql` files.
+- **Test Files:** Non-generated files matching `*.test.*`, `*.spec.*`, `*Test.java`, `*Tests.java`, `*IT.java`, or located under `__tests__/` or `src/test/`.
 
 ### Importing Issues
 

@@ -674,6 +674,26 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
             { path: 'README.md', size: 1536 },
             { path: 'src/index.ts', size: 420 },
           ],
+          metrics: [
+            {
+              id: 'source_files',
+              label: 'Source Files',
+              value: 1,
+              status: 'PARTIAL',
+              unit: 'files',
+              note: 'Tree truncated by GitHub.',
+              evidencePaths: ['src/index.ts'],
+            },
+            {
+              id: 'spring_routes',
+              label: 'Spring MVC Routes',
+              value: null,
+              status: 'NOT_MEASURED',
+              unit: 'routes',
+              note: 'No Java or Kotlin source files detected.',
+              evidencePaths: [],
+            },
+          ],
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       ),
@@ -705,6 +725,13 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     expect(fileList.textContent).toContain('1.5 KB')
     expect(fileList.textContent).toContain('src/index.ts')
     expect(fileList.textContent).toContain('420 B')
+
+    const metricsSection = screen.getByLabelText('Measured repository metrics')
+    expect(metricsSection.textContent).toContain('Commit 7fd1a60')
+    expect(metricsSection.textContent).toContain('Source Files')
+    expect(metricsSection.textContent).toContain('Partial')
+    expect(metricsSection.textContent).toContain('Spring MVC Routes')
+    expect(metricsSection.textContent).toContain('Not measured')
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
   })

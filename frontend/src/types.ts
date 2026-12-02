@@ -34,6 +34,18 @@ export interface RepositoryFileEntry {
   size: number | null;
 }
 
+export type MetricStatus = 'MEASURED' | 'PARTIAL' | 'NOT_MEASURED';
+
+export interface RepositoryMetric {
+  id: string;
+  label: string;
+  value: number | null;
+  status: MetricStatus;
+  unit: string;
+  note: string;
+  evidencePaths: string[];
+}
+
 export interface RepositoryInspectResponse {
   repository: string;
   defaultBranch: string;
@@ -43,4 +55,5 @@ export interface RepositoryInspectResponse {
   truncated: boolean;
   truncationNotice: string | null;
   files: RepositoryFileEntry[];
+  metrics?: RepositoryMetric[];
 }
