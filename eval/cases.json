@@ -1,0 +1,211 @@
+[
+  {
+    "id": "case-01",
+    "platform": "web",
+    "category": "detailed",
+    "reportText": "On the Kanban board, I dragged a task from To Do to In Progress, then refreshed the browser tab. After the refresh, the task was back in To Do instead of staying in In Progress.",
+    "factsToPreserve": [
+      "Task moved from To Do to In Progress on the Kanban board",
+      "Refreshing the browser tab caused the task to revert to To Do",
+      "Expected task to stay in In Progress after refresh"
+    ],
+    "expectedFollowUpInfo": [
+      "Browser name/version or whether any network/API error appeared"
+    ],
+    "expectEmptyExpectedBehaviour": false
+  },
+  {
+    "id": "case-02",
+    "platform": "web",
+    "category": "detailed",
+    "reportText": "In the billing settings page, clicking 'Download Invoice' for March 2026 opens a new tab with a 404 JSON error instead of downloading the PDF invoice.",
+    "factsToPreserve": [
+      "Clicking Download Invoice for March 2026 on billing settings",
+      "Opens a new tab showing a 404 JSON error",
+      "Expected a PDF invoice download"
+    ],
+    "expectedFollowUpInfo": [],
+    "expectEmptyExpectedBehaviour": false
+  },
+  {
+    "id": "case-03",
+    "platform": "web",
+    "category": "vague",
+    "reportText": "Search bar broken.",
+    "factsToPreserve": [
+      "Search bar is not working"
+    ],
+    "expectedFollowUpInfo": [
+      "Which page or search bar is affected",
+      "What happens when searching (no results, error, UI freeze)",
+      "What the expected behaviour is"
+    ],
+    "expectEmptyExpectedBehaviour": true
+  },
+  {
+    "id": "case-04",
+    "platform": "web",
+    "category": "mixed-tamil-english",
+    "reportText": "Board work aagala",
+    "factsToPreserve": [
+      "The board is not working"
+    ],
+    "expectedFollowUpInfo": [
+      "Which action on the board fails",
+      "What happens instead (blank screen, error, drag-and-drop failure)",
+      "What the expected behaviour is"
+    ],
+    "expectEmptyExpectedBehaviour": true
+  },
+  {
+    "id": "case-05",
+    "platform": "web",
+    "category": "mixed-tamil-english",
+    "reportText": "Login page-la correct password kuduthaalum 'Invalid credentials' nu error kaattuthu. Forgot password link click panna home page-ku redirect aaguthu instead of reset screen.",
+    "factsToPreserve": [
+      "Entering the correct password on the login page shows an 'Invalid credentials' error",
+      "Clicking Forgot password redirects to the home page instead of the password reset screen"
+    ],
+    "expectedFollowUpInfo": [
+      "Whether this affects all accounts or a specific user"
+    ],
+    "expectEmptyExpectedBehaviour": false
+  },
+  {
+    "id": "case-06",
+    "platform": "mobile",
+    "category": "detailed",
+    "reportText": "On iOS 18.2, tapping the profile photo upload button in Edit Profile asks for camera permission, and after tapping Allow the app freezes on a white screen instead of opening the photo picker.",
+    "factsToPreserve": [
+      "Occurs on iOS 18.2 when tapping profile photo upload in Edit Profile",
+      "After granting camera permission, app freezes on a white screen",
+      "Expected the photo picker to open"
+    ],
+    "expectedFollowUpInfo": [
+      "Device model and app version"
+    ],
+    "expectEmptyExpectedBehaviour": false
+  },
+  {
+    "id": "case-07",
+    "platform": "mobile",
+    "category": "detailed",
+    "reportText": "Android app v2.4.1 logs me out every time I switch from Wi-Fi to mobile data while viewing an order. I expect my session to remain active across network changes.",
+    "factsToPreserve": [
+      "Android app v2.4.1 logs the user out when switching from Wi-Fi to mobile data while viewing an order",
+      "Expected the user session to remain active across network changes"
+    ],
+    "expectedFollowUpInfo": [],
+    "expectEmptyExpectedBehaviour": false
+  },
+  {
+    "id": "case-08",
+    "platform": "mobile",
+    "category": "vague",
+    "reportText": "Push notifications not coming.",
+    "factsToPreserve": [
+      "Push notifications are not being received"
+    ],
+    "expectedFollowUpInfo": [
+      "Platform (iOS or Android) and app version",
+      "Whether notification permissions are enabled",
+      "Which types of notifications are expected"
+    ],
+    "expectEmptyExpectedBehaviour": true
+  },
+  {
+    "id": "case-09",
+    "platform": "mobile",
+    "category": "mixed-tamil-english",
+    "reportText": "App open panna odane splash screen-la 3 seconds ninnu crash aaguthu.",
+    "factsToPreserve": [
+      "App crashes after pausing for 3 seconds on the splash screen upon opening"
+    ],
+    "expectedFollowUpInfo": [
+      "Platform (iOS or Android), OS version, and app version",
+      "What the expected behaviour is (e.g., loading the home screen)"
+    ],
+    "expectEmptyExpectedBehaviour": true
+  },
+  {
+    "id": "case-10",
+    "platform": "mobile",
+    "category": "mixed-tamil-english",
+    "reportText": "Cart-la 2 items add pannitu checkout button press panna spinner suthitte irukku, payment screen varala. Checkout screen open aaganum.",
+    "factsToPreserve": [
+      "After adding 2 items to the cart and pressing checkout, the loading spinner spins indefinitely and the payment screen does not appear",
+      "Expected the checkout/payment screen to open"
+    ],
+    "expectedFollowUpInfo": [
+      "Platform (iOS or Android) and app version"
+    ],
+    "expectEmptyExpectedBehaviour": false
+  },
+  {
+    "id": "case-11",
+    "platform": "backend",
+    "category": "detailed",
+    "reportText": "POST /api/v1/orders returns HTTP 500 Internal Server Error when the promoCode field is null, whereas omitting promoCode succeeds with HTTP 201. Both payloads should create the order and return HTTP 201.",
+    "factsToPreserve": [
+      "POST /api/v1/orders returns HTTP 500 when promoCode is null",
+      "Omitting promoCode succeeds with HTTP 201",
+      "Expected both payloads to create the order and return HTTP 201"
+    ],
+    "expectedFollowUpInfo": [],
+    "expectEmptyExpectedBehaviour": false
+  },
+  {
+    "id": "case-12",
+    "platform": "backend",
+    "category": "detailed",
+    "reportText": "The nightly CSV export job fails with OutOfMemoryError whenever a workspace has more than 50,000 rows, leaving the export status stuck in PROCESSING instead of COMPLETED or FAILED.",
+    "factsToPreserve": [
+      "Nightly CSV export job fails with OutOfMemoryError when a workspace exceeds 50,000 rows",
+      "Export status stays stuck in PROCESSING instead of transitioning to COMPLETED or FAILED"
+    ],
+    "expectedFollowUpInfo": [],
+    "expectEmptyExpectedBehaviour": false
+  },
+  {
+    "id": "case-13",
+    "platform": "backend",
+    "category": "vague",
+    "reportText": "Webhook retries are messed up.",
+    "factsToPreserve": [
+      "Webhook retry behaviour is not working properly"
+    ],
+    "expectedFollowUpInfo": [
+      "Which webhook event or endpoint is affected",
+      "What retry behaviour is observed (too many, none, wrong interval)",
+      "What the expected retry behaviour is"
+    ],
+    "expectEmptyExpectedBehaviour": true
+  },
+  {
+    "id": "case-14",
+    "platform": "backend",
+    "category": "mixed-tamil-english",
+    "reportText": "Report export API call panna 30 seconds kazhichu 504 timeout varuthu. Small dataset-ku work aaguthu, periya data-ku timeout aaguthu.",
+    "factsToPreserve": [
+      "Report export API returns 504 timeout after 30 seconds for large datasets",
+      "Works for small datasets"
+    ],
+    "expectedFollowUpInfo": [
+      "Approximate dataset size that triggers the timeout",
+      "Expected behaviour (e.g., async job or faster response)"
+    ],
+    "expectEmptyExpectedBehaviour": true
+  },
+  {
+    "id": "case-15",
+    "platform": "backend",
+    "category": "mixed-tamil-english",
+    "reportText": "User email update endpoint PATCH /api/users/me-la duplicate email kudutha 500 error varuthu. 409 Conflict with clear message return pannanum.",
+    "factsToPreserve": [
+      "PATCH /api/users/me returns HTTP 500 when given a duplicate email",
+      "Expected HTTP 409 Conflict with a clear error message"
+    ],
+    "expectedFollowUpInfo": [],
+    "expectEmptyExpectedBehaviour": false
+  }
+]

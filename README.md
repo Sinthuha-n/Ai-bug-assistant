@@ -84,3 +84,20 @@ The task should stay in In Progress after refreshing.
 - Which browser were you using?
 - Does this happen every time?
 ```
+
+## Evaluation
+
+An evaluation suite of 15 synthetic bug reports (detailed, vague, and mixed Tamil-English across web, mobile, and backend) lives in `eval/cases.json`.
+
+1. Start the backend with `OPENAI_API_KEY` set (see **Running Locally** above).
+2. Run the evaluation script with the explicit `--run` flag (required so paid provider calls are never triggered accidentally):
+
+   ```bash
+   node eval/run-eval.mjs --run
+   ```
+
+   Optional flags:
+   - `--url <endpoint>`: override the target endpoint (defaults to `http://localhost:8080/api/bug-reports/draft`)
+   - `--out <path>`: override the output JSON path (defaults to `eval/results/latest.json`, which is gitignored)
+
+3. Review the saved responses in `eval/results/latest.json` against `eval/cases.json` using the three checks in `eval/REVIEW_CHECKLIST.md` (preserving key facts, adding no unsupported facts, and asking useful follow-up questions; API failures are counted separately and equivalent phrasing is accepted).
