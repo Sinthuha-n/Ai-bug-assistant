@@ -107,3 +107,25 @@ An evaluation suite of 15 synthetic bug reports (detailed, vague, and mixed Tami
    - `--out <path>`: override the output JSON path (defaults to `eval/results/latest.json`, which is gitignored)
 
 3. Review the saved responses in `eval/results/latest.json` against `eval/cases.json` using the three checks in `eval/REVIEW_CHECKLIST.md` (preserving key facts, adding no unsupported facts, and asking useful follow-up questions; API failures are counted separately and equivalent phrasing is accepted).
+
+## Deploying Static Demo (Vercel)
+
+To deploy the frontend as a public static portfolio demo without a backend:
+
+1. Create a new Vercel project connected to this repository.
+2. Configure the project settings:
+   - **Root Directory:** `frontend`
+   - **Framework Preset:** `Vite`
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+3. Add the build-time environment variable:
+   - `VITE_DEMO_MODE=true`
+4. Deploy. In demo mode, **Try sample**, draft editing, **Copy Markdown**, and **Download .md** work offline, while **Generate Draft** is hidden with a note explaining that live AI generation is available when running the backend locally.
+
+To preview the demo build locally:
+
+```bash
+cd frontend
+npm run build:demo
+npm run preview
+```

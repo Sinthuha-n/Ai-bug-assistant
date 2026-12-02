@@ -5,7 +5,13 @@ import type { DraftBugReportResponse } from './types'
 
 type DraftSource = 'sample' | 'ai'
 
-export default function App() {
+interface AppProps {
+  isDemoMode?: boolean
+}
+
+export default function App({
+  isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true',
+}: AppProps) {
   const [reportText, setReportText] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -68,6 +74,9 @@ export default function App() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isDemoMode) {
+      return
+    }
     void requestDraft()
   }
 
@@ -157,20 +166,27 @@ export default function App() {
             <div className="actions">
               <button
                 type="button"
-                className="button-secondary"
+                className={isDemoMode ? 'button-primary' : 'button-secondary'}
                 onClick={handleTrySample}
                 disabled={isLoading}
               >
                 Try sample
               </button>
-              <button
-                type="submit"
-                className="button-primary"
-                disabled={isBlank || isLoading}
-              >
-                {isLoading ? 'Generating...' : 'Generate Draft'}
-              </button>
+              {!isDemoMode && (
+                <button
+                  type="submit"
+                  className="button-primary"
+                  disabled={isBlank || isLoading}
+                >
+                  {isLoading ? 'Generating...' : 'Generate Draft'}
+                </button>
+              )}
             </div>
+            {isDemoMode && (
+              <p className="demo-note">
+                Static demo mode: live AI generation is available when running the backend locally.
+              </p>
+            )}
           </form>
 
           {error && (
