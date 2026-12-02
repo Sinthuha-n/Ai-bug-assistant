@@ -170,3 +170,33 @@ To deploy the frontend as a public static portfolio demo without a backend:
 3. Add the build-time environment variable:
    - `VITE_DEMO_MODE=true`
 4. Deploy. In demo mode, **Try sample**, draft editing, **Copy Markdown**, and **Download .md** work offline, while **Generate Draft** is hidden with a note explaining that live AI generation is available when running the backend locally.
+
+## Deploying Hosted Mode (Signed-In Live AI)
+
+Hosted mode enables signed-in users to generate and refine live AI drafts online with per-user daily quotas stored in PostgreSQL, while keeping **Try sample** publicly usable without signing in and disabling local GitHub publishing (`/api/github/**`).
+
+### Backend Environment Variables (e.g., Render / Railway / Fly.io)
+
+- `APP_HOSTED_MODE=true`
+- `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=<your-oidc-issuer-uri>` (e.g., Auth0, Clerk, or Supabase OIDC issuer)
+- `APP_HOSTED_DAILY_QUOTA=10` (per-user daily limit across `/api/bug-reports/draft` and `/api/bug-reports/refine`; returns HTTP `429` when reached)
+- `APP_HOSTED_ALLOWED_ORIGINS=https://your-frontend.vercel.app`
+- `OPENAI_API_KEY=<your-openai-api-key>`
+- `DB_URL`, `DB_USER`, `DB_PASSWORD` (PostgreSQL connection for cross-instance quota tracking in `user_daily_quotas` and outcome counts in `ai_request_events`)
+- Optional hosted duplicate search: `APP_HOSTED_DUPLICATE_SEARCH_ENABLED=true` and `APP_HOSTED_ALLOWED_PROJECTS=<comma-separated-project-ids>`
+
+### Frontend Environment Variables (e.g., Vercel)
+
+- `VITE_HOSTED_MODE=true`
+- `VITE_API_BASE_URL=https://your-backend.example.com`
+- `VITE_AUTH_AUTHORIZE_URL=<your-oidc-authorize-endpoint>`
+- `VITE_AUTH_CLIENT_ID=<your-oidc-client-id>`
+- `VITE_AUTH_REDIRECT_URI=https://your-frontend.vercel.app` (optional, defaults to `window.location.origin`)
+- `VITE_HOSTED_DUPLICATE_SEARCH_ENABLED=true` (optional, if hosted duplicate search is enabled on the backend)
+
+To build the hosted frontend bundle locally:
+
+```bash
+cd frontend
+npm run build:hosted
+```

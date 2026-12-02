@@ -7,19 +7,28 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.planora.bugassistant.config.HostedProperties;
+import com.planora.bugassistant.config.SecurityConfig;
 import com.planora.bugassistant.dto.DraftBugReportResponse;
 import com.planora.bugassistant.exception.DraftGenerationException;
 import com.planora.bugassistant.service.BugReportDraftService;
+import com.planora.bugassistant.service.QuotaService;
 import java.util.List;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(BugReportController.class)
+@Import(SecurityConfig.class)
+@EnableConfigurationProperties(HostedProperties.class)
 class BugReportControllerTest {
 
     @Autowired
@@ -27,6 +36,18 @@ class BugReportControllerTest {
 
     @MockitoBean
     private BugReportDraftService draftService;
+
+    @MockitoBean
+    private QuotaService quotaService;
+
+    @BeforeEach
+    void setUpQuotaPassthrough() {
+        when(quotaService.executeWithQuota(any(), any(), any()))
+                .thenAnswer(invocation -> {
+                    Supplier<?> supplier = invocation.getArgument(2);
+                    return supplier.get();
+                });
+    }
 
     @Test
     void generateDraft_returnsDraftFromServiceForValidReportText() throws Exception {

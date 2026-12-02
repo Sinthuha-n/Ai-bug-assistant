@@ -516,4 +516,89 @@ describe('App Markdown export', () => {
     expect(payload.body).toContain('## Actual behaviour')
     expect(payload.body).not.toContain('# Edited GitHub Issue Title')
   })
+
+  it('allows signed-out users to use Try sample in hosted mode while disabling live AI generation', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    render(<App isHostedMode={true} initialAuthSession={null} />)
+
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
+    expect(screen.getByText(/Sign in to generate or refine live AI drafts/i)).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Rough Bug Report'), {
+      target: { value: 'Board broke' },
+    })
+    expect((screen.getByRole('button', { name: 'Generate Draft' }) as HTMLButtonElement).disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try sample' }))
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(screen.getByText('Sample draft')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Publish to GitHub' })).toBeNull()
+  })
+
+  it('sends bearer token for generate and refine in hosted mode and hides GitHub publishing', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        if (url === 'https://api.example.com/api/bug-reports/draft') {
+          return Promise.resolve(
+            new Response(JSON.stringify(sampleResponse), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          )
+        }
+        if (url === 'https://api.example.com/api/bug-reports/refine') {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                ...sampleResponse,
+                title: 'Refined hosted title',
+                missingQuestions: [],
+              }),
+              {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+              },
+            ),
+          )
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${url}`))
+      })
+
+    render(
+      <App
+        isHostedMode={true}
+        apiBaseUrl="https://api.example.com"
+        initialAuthSession={{ token: 'jwt-token-123', label: 'dev@example.com' }}
+      />,
+    )
+
+    expect(screen.getByText('Signed in as dev@example.com')).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Rough Bug Report'), {
+      target: { value: 'Board broke' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Draft' }))
+
+    await screen.findByLabelText('Title')
+    expect(screen.queryByRole('button', { name: 'Publish to GitHub' })).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Answer for: Which browser were you using?'), {
+      target: { value: 'Chrome' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Refine Draft' }))
+
+    const preview = await screen.findByLabelText('Refined draft preview')
+    expect(preview.textContent).toContain('Refined hosted title')
+
+    const draftCall = fetchSpy.mock.calls.find(
+      ([url]) => url === 'https://api.example.com/api/bug-reports/draft',
+    )
+    const refineCall = fetchSpy.mock.calls.find(
+      ([url]) => url === 'https://api.example.com/api/bug-reports/refine',
+    )
+    expect((draftCall![1]!.headers as Record<string, string>).Authorization).toBe('Bearer jwt-token-123')
+    expect((refineCall![1]!.headers as Record<string, string>).Authorization).toBe('Bearer jwt-token-123')
+  })
 })

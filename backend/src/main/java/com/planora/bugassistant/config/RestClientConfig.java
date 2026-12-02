@@ -8,7 +8,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 @Configuration
-@EnableConfigurationProperties({OpenAiProperties.class, GitHubProperties.class})
+@EnableConfigurationProperties({OpenAiProperties.class, GitHubProperties.class, HostedProperties.class})
 public class RestClientConfig {
 
     @Bean
