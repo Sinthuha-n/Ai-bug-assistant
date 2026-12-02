@@ -100,6 +100,13 @@ body {
   justify-content: flex-end;
 }
 
+.demo-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #4b5563;
+  text-align: right;
+}
+
 .button-primary {
   padding: 0.625rem 1.25rem;
   font: inherit;

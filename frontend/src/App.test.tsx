@@ -138,4 +138,40 @@ describe('App Markdown export', () => {
     expect(screen.getByText('AI-generated draft')).toBeTruthy()
     expect(screen.queryByText('Sample draft')).toBeNull()
   })
+
+  it('hides Generate Draft in demo mode, shows local backend note, and exports edited sample', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    render(<App isDemoMode={true} />)
+
+    expect(screen.queryByRole('button', { name: 'Generate Draft' })).toBeNull()
+    expect(
+      screen.getByText(/live AI generation is available when running the backend locally/i),
+    ).toBeTruthy()
+
+    const trySampleButton = screen.getByRole('button', { name: 'Try sample' })
+    expect(trySampleButton.className).toContain('button-primary')
+
+    fireEvent.click(trySampleButton)
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(screen.getByText('Sample draft')).toBeTruthy()
+
+    const titleInput = screen.getByLabelText('Title') as HTMLInputElement
+    fireEvent.change(titleInput, { target: { value: 'Demo Edited Title' } })
+
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Markdown' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
+    })
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText.mock.calls[0][0]).toContain('# Demo Edited Title')
+    expect((screen.getByRole('button', { name: 'Download .md' }) as HTMLButtonElement).disabled).toBe(false)
+  })
 })
