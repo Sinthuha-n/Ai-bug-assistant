@@ -1,13 +1,21 @@
 package com.planora.bugassistant.controller;
 
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.planora.bugassistant.dto.DraftBugReportResponse;
+import com.planora.bugassistant.exception.DraftGenerationException;
+import com.planora.bugassistant.service.BugReportDraftService;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(BugReportController.class)
@@ -16,19 +24,30 @@ class BugReportControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @MockitoBean
+    private BugReportDraftService draftService;
+
     @Test
-    void generateDraft_returnsSampleDraftForValidReportText() throws Exception {
+    void generateDraft_returnsDraftFromServiceForValidReportText() throws Exception {
+        String reportText = "moved card to in progress, refreshed page, went back to todo";
+        DraftBugReportResponse response = new DraftBugReportResponse(
+                "Task returns to To Do after refreshing board",
+                "Moving a task to In Progress reverts to To Do after a page refresh.",
+                "The task should remain in In Progress after refreshing.",
+                List.of("Which browser were you using?")
+        );
+        when(draftService.generateDraft(reportText)).thenReturn(response);
+
         mockMvc.perform(post("/api/bug-reports/draft")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"reportText":"moved card to in progress, refreshed page, went back to todo"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value("Task returns to To Do after refreshing the Kanban board"))
-                .andExpect(jsonPath("$.actualBehaviour").value("After moving a task to In Progress, refreshing the board shows it in To Do again."))
-                .andExpect(jsonPath("$.expectedBehaviour").value("The task should stay in In Progress after refreshing."))
-                .andExpect(jsonPath("$.missingQuestions[0]").value("Which browser were you using?"))
-                .andExpect(jsonPath("$.missingQuestions[1]").value("Does this happen every time?"));
+                .andExpect(jsonPath("$.title").value("Task returns to To Do after refreshing board"))
+                .andExpect(jsonPath("$.actualBehaviour").value("Moving a task to In Progress reverts to To Do after a page refresh."))
+                .andExpect(jsonPath("$.expectedBehaviour").value("The task should remain in In Progress after refreshing."))
+                .andExpect(jsonPath("$.missingQuestions[0]").value("Which browser were you using?"));
     }
 
     @Test
@@ -36,7 +55,10 @@ class BugReportControllerTest {
         mockMvc.perform(post("/api/bug-reports/draft")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("reportText must not be blank"));
+
+        verifyNoInteractions(draftService);
     }
 
     @Test
@@ -44,7 +66,10 @@ class BugReportControllerTest {
         mockMvc.perform(post("/api/bug-reports/draft")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reportText\":\"   \\n\\t  \"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("reportText must not be blank"));
+
+        verifyNoInteractions(draftService);
     }
 
     @Test
@@ -52,6 +77,24 @@ class BugReportControllerTest {
         mockMvc.perform(post("/api/bug-reports/draft")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(""))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Request body is missing or malformed JSON."));
+
+        verifyNoInteractions(draftService);
+    }
+
+    @Test
+    void generateDraft_returnsErrorStatusAndMessageWhenServiceFails() throws Exception {
+        when(draftService.generateDraft("Board work aagala"))
+                .thenThrow(new DraftGenerationException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "OpenAI API key is not configured on the backend."
+                ));
+
+        mockMvc.perform(post("/api/bug-reports/draft")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reportText\":\"Board work aagala\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("OpenAI API key is not configured on the backend."));
     }
 }

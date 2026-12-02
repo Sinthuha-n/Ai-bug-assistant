@@ -110,7 +110,7 @@ export default function App() {
           <section className="card" aria-label="Generated ticket draft">
             <div className="draft-header">
               <h2>Ticket Draft</h2>
-              <span className="badge">Sample draft</span>
+              <span className="badge">AI-generated draft</span>
             </div>
 
             <div className="stack">
@@ -161,11 +161,15 @@ export default function App() {
 
               <div>
                 <h3 className="label">Missing Questions</h3>
-                <ul className="questions-list">
-                  {draft.missingQuestions.map((question, index) => (
-                    <li key={index}>{question}</li>
-                  ))}
-                </ul>
+                {draft.missingQuestions.length > 0 ? (
+                  <ul className="questions-list">
+                    {draft.missingQuestions.map((question, index) => (
+                      <li key={index}>{question}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="empty-questions">No follow-up questions needed.</p>
+                )}
               </div>
             </div>
           </section>

@@ -2,12 +2,25 @@
 
 Turns rough bug reports into editable issue drafts and asks for missing details.
 
-> **Milestone 1 scope:** Uses a fixed mock draft response from the Spring Boot backend. AI integration, persistence, and Planora integration come in later milestones.
+> **Milestone 2 scope:** Generates structured English ticket drafts using the OpenAI API (including for mixed Tamil-English reports). Persistence and Planora integration come in later milestones.
 
 ## Prerequisites
 
 - **Java 21** (for the Spring Boot backend; Maven Wrapper is included in `backend/`)
 - **Node.js 18+** and **npm** (for the React + Vite frontend)
+- An **OpenAI API key**
+
+## Environment Setup
+
+Set the backend environment variables before starting the Spring Boot server (never commit secrets or place them in `frontend/`):
+
+```bash
+export OPENAI_API_KEY="your-openai-api-key"
+export OPENAI_MODEL="gpt-4o-mini"
+```
+
+- `OPENAI_API_KEY` (required): OpenAI API key used by the backend.
+- `OPENAI_MODEL` (optional, defaults to `gpt-4o-mini`): OpenAI model supporting Structured Outputs (`json_schema`).
 
 ## Running Locally (Two Terminals)
 
@@ -28,17 +41,25 @@ npm run dev
 
 Open `http://localhost:5173` in your browser. Vite proxies `/api/*` requests to `http://localhost:8080`.
 
-## Sample Bug Report
+## Sample Reports
 
-Paste this into the **Rough Bug Report** textarea and click **Generate Draft**:
+Detailed report:
 
 ```text
 Moved a task to In Progress on the Kanban board, refreshed the page, and it jumped back to To Do.
 ```
 
-## API Endpoint (Milestone 1)
+Vague or mixed Tamil-English report:
+
+```text
+Board work aagala
+```
+
+## API Endpoint
 
 - `POST /api/bug-reports/draft`
   - Request body: `{"reportText": "..."}`
   - Returns `400 Bad Request` when `reportText` is missing or whitespace-only.
-  - Returns `200 OK` with a fixed sample draft JSON for valid input.
+  - Returns `503 Service Unavailable` if `OPENAI_API_KEY` is not configured.
+  - Returns `502 Bad Gateway` or `504 Gateway Timeout` if the provider fails, times out, or returns an invalid draft.
+  - Returns `200 OK` with `title`, `actualBehaviour`, `expectedBehaviour`, and `missingQuestions`.

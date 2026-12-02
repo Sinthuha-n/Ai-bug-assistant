@@ -191,3 +191,9 @@ body {
 .questions-list li + li {
   margin-top: 0.35rem;
 }
+
+.empty-questions {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #6b7280;
+}

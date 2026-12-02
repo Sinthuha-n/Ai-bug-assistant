@@ -1,4 +1,10 @@
 /Users/sinthuha/Desktop/ai-bug-assistant/backend/src/main/java/com/planora/bugassistant/BugAssistantApplication.java
+/Users/sinthuha/Desktop/ai-bug-assistant/backend/src/main/java/com/planora/bugassistant/config/OpenAiProperties.java
+/Users/sinthuha/Desktop/ai-bug-assistant/backend/src/main/java/com/planora/bugassistant/config/RestClientConfig.java
 /Users/sinthuha/Desktop/ai-bug-assistant/backend/src/main/java/com/planora/bugassistant/controller/BugReportController.java
 /Users/sinthuha/Desktop/ai-bug-assistant/backend/src/main/java/com/planora/bugassistant/dto/DraftBugReportRequest.java
 /Users/sinthuha/Desktop/ai-bug-assistant/backend/src/main/java/com/planora/bugassistant/dto/DraftBugReportResponse.java
+/Users/sinthuha/Desktop/ai-bug-assistant/backend/src/main/java/com/planora/bugassistant/exception/DraftGenerationException.java
+/Users/sinthuha/Desktop/ai-bug-assistant/backend/src/main/java/com/planora/bugassistant/exception/GlobalExceptionHandler.java
+/Users/sinthuha/Desktop/ai-bug-assistant/backend/src/main/java/com/planora/bugassistant/service/BugReportDraftService.java
+/Users/sinthuha/Desktop/ai-bug-assistant/backend/src/main/java/com/planora/bugassistant/service/OpenAiBugReportDraftService.java
