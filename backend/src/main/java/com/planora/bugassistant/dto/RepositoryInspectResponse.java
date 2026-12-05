@@ -13,6 +13,7 @@ public record RepositoryInspectResponse(
         List<RepositoryFileEntry> files,
         List<RepositoryMetric> metrics,
         ComplexityScoreResult complexity,
-        CodeAnalysisResult codeAnalysis
+        CodeAnalysisResult codeAnalysis,
+        DependencyAnalysisResult dependencies
 ) {
 }

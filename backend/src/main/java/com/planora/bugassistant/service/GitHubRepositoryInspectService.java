@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.planora.bugassistant.config.GitHubProperties;
 import com.planora.bugassistant.dto.CodeAnalysisResult;
 import com.planora.bugassistant.dto.ComplexityScoreResult;
+import com.planora.bugassistant.dto.DependencyAnalysisResult;
 import com.planora.bugassistant.dto.RepositoryFileEntry;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
 import com.planora.bugassistant.dto.RepositoryMetric;
@@ -39,6 +40,7 @@ public class GitHubRepositoryInspectService {
     private static final int MAX_FILES = 500;
     private static final int MAX_FILES_TO_READ = 60;
     private static final long MAX_SINGLE_FILE_BYTES = 100_000L;
+    private static final long MAX_LOCKFILE_BYTES = 500_000L;
     private static final long MAX_TOTAL_BYTES = 1_000_000L;
     private static final long MAX_ANALYSIS_DURATION_MS = 10_000L;
     private static final Pattern OWNER_PATTERN = Pattern.compile("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$");
@@ -62,6 +64,7 @@ public class GitHubRepositoryInspectService {
     private final RepositoryMetricsAnalyzer metricsAnalyzer;
     private final ComplexityScoringService scoringService;
     private final DeepCodeAnalyzer deepCodeAnalyzer;
+    private final DependencyAnalyzer dependencyAnalyzer;
 
     public GitHubRepositoryInspectService(
             RestClient githubRestClient,
@@ -69,7 +72,8 @@ public class GitHubRepositoryInspectService {
             ObjectMapper objectMapper,
             RepositoryMetricsAnalyzer metricsAnalyzer,
             ComplexityScoringService scoringService,
-            DeepCodeAnalyzer deepCodeAnalyzer
+            DeepCodeAnalyzer deepCodeAnalyzer,
+            DependencyAnalyzer dependencyAnalyzer
     ) {
         this.githubRestClient = githubRestClient;
         this.properties = properties;
@@ -77,6 +81,7 @@ public class GitHubRepositoryInspectService {
         this.metricsAnalyzer = metricsAnalyzer;
         this.scoringService = scoringService;
         this.deepCodeAnalyzer = deepCodeAnalyzer;
+        this.dependencyAnalyzer = dependencyAnalyzer;
     }
 
     public RepositoryInspectResponse inspectRepository(String repositoryUrl) {
@@ -174,6 +179,12 @@ public class GitHubRepositoryInspectService {
                 contentReadsIncomplete,
                 metricsAnalyzer
         );
+        DependencyAnalysisResult dependencies = dependencyAnalyzer.analyze(
+                files,
+                fileContents,
+                truncated,
+                contentReadsIncomplete
+        );
 
         String shortSha = commitSha.length() >= 7 ? commitSha.substring(0, 7) : commitSha;
         return new RepositoryInspectResponse(
@@ -187,7 +198,8 @@ public class GitHubRepositoryInspectService {
                 files,
                 metrics,
                 complexity,
-                codeAnalysis
+                codeAnalysis,
+                dependencies
         );
     }
 
@@ -203,7 +215,9 @@ public class GitHubRepositoryInspectService {
         long deadlineMs = System.currentTimeMillis() + MAX_ANALYSIS_DURATION_MS;
 
         for (RepositoryFileEntry file : files) {
-            if (!metricsAnalyzer.isEligibleForContentRead(file.path())) {
+            boolean eligibleSourceOrManifest = metricsAnalyzer.isEligibleForContentRead(file.path());
+            boolean supportedDependencyManifest = dependencyAnalyzer.isSupportedManifest(file.path());
+            if (!eligibleSourceOrManifest && !supportedDependencyManifest) {
                 continue;
             }
             if (filesRead >= MAX_FILES_TO_READ
@@ -212,7 +226,10 @@ public class GitHubRepositoryInspectService {
                 incomplete = true;
                 break;
             }
-            if (file.size() != null && file.size() > MAX_SINGLE_FILE_BYTES) {
+            long maxBytes = file.path().toLowerCase(Locale.ROOT).endsWith("package-lock.json")
+                    ? MAX_LOCKFILE_BYTES
+                    : MAX_SINGLE_FILE_BYTES;
+            if (file.size() != null && file.size() > maxBytes) {
                 incomplete = true;
                 continue;
             }
@@ -224,7 +241,7 @@ public class GitHubRepositoryInspectService {
             }
 
             long byteLen = content.getBytes(StandardCharsets.UTF_8).length;
-            if (byteLen > MAX_SINGLE_FILE_BYTES || totalBytesRead + byteLen > MAX_TOTAL_BYTES) {
+            if (byteLen > maxBytes || totalBytesRead + byteLen > MAX_TOTAL_BYTES) {
                 incomplete = true;
                 continue;
             }

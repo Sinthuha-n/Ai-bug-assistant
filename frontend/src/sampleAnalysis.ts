@@ -1,4 +1,4 @@
-import type { CodeAnalysisResult } from './types'
+import type { CodeAnalysisResult, DependencyAnalysisResult } from './types'
 
 export interface AnalysisEvidenceItem {
   label: string;
@@ -226,4 +226,157 @@ export const SAMPLE_CODE_ANALYSIS: CodeAnalysisResult = {
     },
   ],
   parseFailures: [],
+}
+
+export const SAMPLE_DEPENDENCIES: DependencyAnalysisResult = {
+  status: 'MEASURED',
+  note: 'Sample dependency inventory across frontend (npm) and backend (Maven) manifests.',
+  totalDependencies: 6,
+  directCount: 5,
+  transitiveCount: 1,
+  runtimeCount: 4,
+  devCount: 2,
+  unresolvedVersionCount: 1,
+  ecosystemCounts: {
+    npm: 4,
+    Maven: 2,
+  },
+  manifestFiles: [
+    'frontend/package.json',
+    'frontend/package-lock.json',
+    'backend/pom.xml',
+  ],
+  unsupportedFormats: [],
+  parseFailures: [],
+  dependencies: [
+    {
+      name: 'react',
+      ecosystem: 'npm',
+      declaredVersion: '^19.0.0',
+      resolvedVersion: '19.0.0',
+      versionResolved: true,
+      relation: 'DIRECT',
+      scope: 'RUNTIME',
+      evidence: [
+        {
+          sourceFile: 'frontend/package.json',
+          declaredVersion: '^19.0.0',
+          resolvedVersion: '19.0.0',
+          relation: 'DIRECT',
+          scope: 'RUNTIME',
+        },
+        {
+          sourceFile: 'frontend/package-lock.json',
+          declaredVersion: null,
+          resolvedVersion: '19.0.0',
+          relation: 'DIRECT',
+          scope: 'RUNTIME',
+        },
+      ],
+    },
+    {
+      name: 'react-dom',
+      ecosystem: 'npm',
+      declaredVersion: '^19.0.0',
+      resolvedVersion: '19.0.0',
+      versionResolved: true,
+      relation: 'DIRECT',
+      scope: 'RUNTIME',
+      evidence: [
+        {
+          sourceFile: 'frontend/package.json',
+          declaredVersion: '^19.0.0',
+          resolvedVersion: '19.0.0',
+          relation: 'DIRECT',
+          scope: 'RUNTIME',
+        },
+        {
+          sourceFile: 'frontend/package-lock.json',
+          declaredVersion: null,
+          resolvedVersion: '19.0.0',
+          relation: 'DIRECT',
+          scope: 'RUNTIME',
+        },
+      ],
+    },
+    {
+      name: 'vitest',
+      ecosystem: 'npm',
+      declaredVersion: '^5.1.2',
+      resolvedVersion: '5.1.2',
+      versionResolved: true,
+      relation: 'DIRECT',
+      scope: 'DEV',
+      evidence: [
+        {
+          sourceFile: 'frontend/package.json',
+          declaredVersion: '^5.1.2',
+          resolvedVersion: '5.1.2',
+          relation: 'DIRECT',
+          scope: 'DEV',
+        },
+        {
+          sourceFile: 'frontend/package-lock.json',
+          declaredVersion: null,
+          resolvedVersion: '5.1.2',
+          relation: 'DIRECT',
+          scope: 'DEV',
+        },
+      ],
+    },
+    {
+      name: 'scheduler',
+      ecosystem: 'npm',
+      declaredVersion: null,
+      resolvedVersion: '0.25.0',
+      versionResolved: true,
+      relation: 'TRANSITIVE',
+      scope: 'RUNTIME',
+      evidence: [
+        {
+          sourceFile: 'frontend/package-lock.json',
+          declaredVersion: null,
+          resolvedVersion: '0.25.0',
+          relation: 'TRANSITIVE',
+          scope: 'RUNTIME',
+        },
+      ],
+    },
+    {
+      name: 'org.springframework.boot:spring-boot-starter-web',
+      ecosystem: 'Maven',
+      declaredVersion: null,
+      resolvedVersion: null,
+      versionResolved: false,
+      relation: 'DIRECT',
+      scope: 'RUNTIME',
+      evidence: [
+        {
+          sourceFile: 'backend/pom.xml',
+          declaredVersion: null,
+          resolvedVersion: null,
+          relation: 'DIRECT',
+          scope: 'RUNTIME',
+        },
+      ],
+    },
+    {
+      name: 'org.springframework.boot:spring-boot-starter-test',
+      ecosystem: 'Maven',
+      declaredVersion: '3.5.16',
+      resolvedVersion: '3.5.16',
+      versionResolved: true,
+      relation: 'DIRECT',
+      scope: 'DEV',
+      evidence: [
+        {
+          sourceFile: 'backend/pom.xml',
+          declaredVersion: '3.5.16',
+          resolvedVersion: '3.5.16',
+          relation: 'DIRECT',
+          scope: 'DEV',
+        },
+      ],
+    },
+  ],
 }

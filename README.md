@@ -144,6 +144,16 @@ Reported as additional observations alongside the `v1.0.0` score without executi
 - **Detected Patterns:** Scans non-test Java AST annotations and types for Spring Security (`@EnableWebSecurity`, `SecurityFilterChain`, `HttpSecurity`, `@PreAuthorize`), WebSocket handlers (`@EnableWebSocket`, `WebSocketHandler`, `@MessageMapping`, `@ServerEndpoint`), and Controller/Service/Repository layers (`@RestController`/`@Controller`, `@Service`, `@Repository`/`JdbcTemplate`/`JpaRepository`).
 - **Partial & Parse Failures:** Syntax/parse errors are recorded with file paths and reasons and mark the code analysis status `PARTIAL`.
 
+### Dependency Detection
+
+Inspects repository dependency manifests at the pinned `commitSha` without executing repository code or installing dependencies:
+
+- **Supported Formats:**
+  - **npm (`package.json`):** Extracts declared `dependencies` (`Direct · Runtime`), `devDependencies` (`Direct · Dev`), `optionalDependencies`, and `peerDependencies` with declared version ranges and source file paths.
+  - **npm (`package-lock.json`):** Supports lockfile v1 (`dependencies`) and v2/v3 (`packages`), extracting resolved package versions and distinguishing direct vs. transitive and runtime vs. development dependencies when paired with `package.json`.
+  - **Maven (`pom.xml`):** Parses XML `<dependencies>` (`groupId:artifactId`), resolves `${property}` placeholders from `<properties>` and `<dependencyManagement>`, and maps `<scope>test</scope>` to `Dev` (all others to `Runtime`).
+- **Multi-Module & Deduplication:** Supports multi-module repositories, deduplicates resolved packages while preserving all source file evidence, and reports unresolved versions, malformed manifests, partial snapshots, and unsupported formats (e.g., `yarn.lock`, `pnpm-lock.yaml`, `build.gradle`, `requirements.txt`, `go.mod`, `Cargo.toml`).
+
 ### Importing Issues
 
 Send a JSON payload with `projectId`, `issueId`, `title`, `description`, and optional `url`. Repeated imports update existing rows instead of creating duplicates:
