@@ -2,6 +2,7 @@ package com.planora.bugassistant.controller;
 
 import com.planora.bugassistant.dto.ExplainSecurityFindingRequest;
 import com.planora.bugassistant.dto.ExplainSecurityFindingResponse;
+import com.planora.bugassistant.dto.ReportExportRequest;
 import com.planora.bugassistant.dto.RepositoryInspectRequest;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
 import com.planora.bugassistant.dto.SecurityCompareRequest;
@@ -11,15 +12,22 @@ import com.planora.bugassistant.exception.DraftGenerationException;
 import com.planora.bugassistant.service.GitHubRepositoryInspectService;
 import com.planora.bugassistant.service.OpenAiSecurityExplanationService;
 import com.planora.bugassistant.service.QuotaService;
+import com.planora.bugassistant.service.ReportExportService;
 import com.planora.bugassistant.service.RepositoryAnalysisStore;
 import com.planora.bugassistant.service.RepositoryAnalysisStore.VerifiedFindingContext;
 import com.planora.bugassistant.service.SecurityComparisonService;
 import com.planora.bugassistant.service.SecurityTicketService;
 import jakarta.validation.Valid;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,6 +43,7 @@ public class RepositoryController {
     private final OpenAiSecurityExplanationService explanationService;
     private final SecurityTicketService securityTicketService;
     private final SecurityComparisonService securityComparisonService;
+    private final ReportExportService reportExportService;
     private final QuotaService quotaService;
 
     public RepositoryController(
@@ -43,6 +52,7 @@ public class RepositoryController {
             OpenAiSecurityExplanationService explanationService,
             SecurityTicketService securityTicketService,
             SecurityComparisonService securityComparisonService,
+            ReportExportService reportExportService,
             QuotaService quotaService
     ) {
         this.inspectService = inspectService;
@@ -50,6 +60,7 @@ public class RepositoryController {
         this.explanationService = explanationService;
         this.securityTicketService = securityTicketService;
         this.securityComparisonService = securityComparisonService;
+        this.reportExportService = reportExportService;
         this.quotaService = quotaService;
     }
 
@@ -151,6 +162,53 @@ public class RepositoryController {
         }
 
         return securityComparisonService.compare(baseline, target, trendSnapshots);
+    }
+
+    @PostMapping("/report/export")
+    public ResponseEntity<byte[]> exportReport(
+            @Valid @RequestBody ReportExportRequest request,
+            Authentication authentication
+    ) {
+        String userKey = resolveUserKey(authentication);
+        RepositoryInspectResponse snapshot = analysisStore
+                .find(userKey, request.repository(), request.commitSha())
+                .orElseThrow(() -> new DraftGenerationException(
+                        HttpStatus.NOT_FOUND,
+                        "Authorized repository analysis not found for this commit. Please re-analyze the repository."
+                ));
+
+        SecurityCompareResponse comparison = null;
+        if (request.comparisonBaselineRepository() != null && !request.comparisonBaselineRepository().isBlank()
+                && request.comparisonBaselineCommitSha() != null && !request.comparisonBaselineCommitSha().isBlank()) {
+            RepositoryInspectResponse baseline = analysisStore
+                    .find(userKey, request.comparisonBaselineRepository(), request.comparisonBaselineCommitSha())
+                    .orElseThrow(() -> new DraftGenerationException(
+                            HttpStatus.NOT_FOUND,
+                            "Authorized comparison baseline analysis not found."
+                    ));
+            comparison = securityComparisonService.compare(baseline, snapshot, List.of());
+        }
+
+        List<ExplainSecurityFindingResponse> cachedExplanations =
+                analysisStore.getAllCachedExplanations(userKey, snapshot.repository(), snapshot.commitSha());
+
+        String format = request.format().trim().toUpperCase(Locale.ROOT);
+        String safeRepo = snapshot.repository().replace('/', '-');
+        String baseName = safeRepo + "-" + snapshot.shortSha() + "-" + request.reportType().trim().toLowerCase(Locale.ROOT);
+
+        if ("PDF".equals(format)) {
+            byte[] pdfBytes = reportExportService.generatePdf(snapshot, request.reportType(), cachedExplanations, comparison);
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_PDF);
+            headers.setContentDisposition(ContentDisposition.attachment().filename(baseName + ".pdf").build());
+            return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
+        }
+
+        String markdown = reportExportService.generateMarkdown(snapshot, request.reportType(), cachedExplanations, comparison);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(new MediaType("text", "markdown", StandardCharsets.UTF_8));
+        headers.setContentDisposition(ContentDisposition.attachment().filename(baseName + ".md").build());
+        return new ResponseEntity<>(markdown.getBytes(StandardCharsets.UTF_8), headers, HttpStatus.OK);
     }
 
     private static String resolveUserKey(Authentication authentication) {

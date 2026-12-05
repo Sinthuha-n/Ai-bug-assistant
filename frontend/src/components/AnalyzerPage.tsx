@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import type { ReportFormat, ReportType } from '../reportExport'
 import {
   SAMPLE_ANALYSIS,
   SAMPLE_CODE_ANALYSIS,
@@ -11,6 +12,7 @@ import {
 import type { CodeAnalysisResult, MetricStatus, RepositoryInspectResponse } from '../types'
 import type { ExplainHandler, GenerateTicketHandler } from '../useFindingExplanation'
 import { DependenciesSection } from './DependenciesSection'
+import { ExportReportDialog } from './ExportReportDialog'
 import { SecurityDashboardSection } from './SecurityDashboardSection'
 import { SourceSecuritySection } from './SourceSecuritySection'
 import { VulnerabilitiesSection } from './VulnerabilitiesSection'
@@ -22,6 +24,7 @@ interface AnalyzerPageProps {
   onAddToCompare?: () => void
   onExplainFinding?: ExplainHandler
   onGenerateTicket?: GenerateTicketHandler
+  onExportLiveReport?: (reportType: ReportType, format: ReportFormat) => Promise<void>
 }
 
 function formatMetricStatus(status: MetricStatus): string {
@@ -178,11 +181,54 @@ export function AnalyzerPage({
   onAddToCompare,
   onExplainFinding,
   onGenerateTicket,
+  onExportLiveReport,
 }: AnalyzerPageProps) {
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     SAMPLE_ANALYSIS.categories[0].id,
   )
   const [selectedLiveCategoryId, setSelectedLiveCategoryId] = useState('codebase_size')
+  const [showExportDialog, setShowExportDialog] = useState(false)
+
+  const sampleSnapshot: RepositoryInspectResponse = useMemo(
+    () => ({
+      repository: SAMPLE_ANALYSIS.repository,
+      defaultBranch: 'main',
+      commitSha: 'sample',
+      shortSha: 'sample',
+      totalFilesReturned: 12,
+      truncated: false,
+      truncationNotice: null,
+      files: [],
+      complexity: {
+        scoringVersion: 'v1.0.0',
+        commitSha: 'sample',
+        overallScore: SAMPLE_ANALYSIS.overallScore,
+        difficultyBand: SAMPLE_ANALYSIS.difficultyBand,
+        status: 'MEASURED',
+        provisional: false,
+        measuredWeightCoverage: 100,
+        summary: 'Sample complexity analysis.',
+        categories: SAMPLE_ANALYSIS.categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          weight: 20,
+          score: c.score,
+          status: c.status === 'measured' ? 'MEASURED' : 'NOT_MEASURED',
+          inputs: {},
+          explanation: c.summary,
+          evidencePaths: [],
+        })),
+        testObservation: { testFileCount: 2, status: 'MEASURED', note: 'Sample', evidencePaths: [] },
+      },
+      codeAnalysis: SAMPLE_CODE_ANALYSIS,
+      dependencies: SAMPLE_DEPENDENCIES,
+      vulnerabilities: SAMPLE_VULNERABILITIES,
+      securityScan: SAMPLE_SECURITY_SCAN,
+      securityDashboard: SAMPLE_SECURITY_DASHBOARD,
+      fileSecurityReport: SAMPLE_FILE_SECURITY_REPORT,
+    }),
+    [],
+  )
 
   if (isLoading) {
     return (
@@ -331,28 +377,33 @@ export function AnalyzerPage({
             </div>
           )}
 
-          {(onShowSample || onAddToCompare) && (
-            <div className="snapshot-actions">
-              {onAddToCompare && (
-                <button
-                  type="button"
-                  className="button-primary"
-                  onClick={onAddToCompare}
-                >
-                  Add to Compare
-                </button>
-              )}
-              {onShowSample && (
-                <button
-                  type="button"
-                  className="button-secondary"
-                  onClick={onShowSample}
-                >
-                  View sample analysis
-                </button>
-              )}
-            </div>
-          )}
+          <div className="snapshot-actions">
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() => setShowExportDialog(true)}
+            >
+              Export Report
+            </button>
+            {onAddToCompare && (
+              <button
+                type="button"
+                className="button-primary"
+                onClick={onAddToCompare}
+              >
+                Add to Compare
+              </button>
+            )}
+            {onShowSample && (
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={onShowSample}
+              >
+                View sample analysis
+              </button>
+            )}
+          </div>
         </section>
 
         {complexity && liveCategories.length > 0 && selectedLiveCategory && (
@@ -528,6 +579,16 @@ export function AnalyzerPage({
             <p className="empty-questions">No non-generated files found in this snapshot.</p>
           )}
         </section>
+
+        {showExportDialog && (
+          <ExportReportDialog
+            snapshot={inspectedRepo}
+            isSample={false}
+            comparison={null}
+            onClose={() => setShowExportDialog(false)}
+            onDownloadLive={onExportLiveReport}
+          />
+        )}
       </div>
     )
   }
@@ -586,6 +647,13 @@ export function AnalyzerPage({
           <div className="stack-pills">
             <span className="badge">Sample analysis</span>
             <span className="badge badge-band">{SAMPLE_ANALYSIS.difficultyBand}</span>
+            <button
+              type="button"
+              className="button-secondary button-compact"
+              onClick={() => setShowExportDialog(true)}
+            >
+              Export Report
+            </button>
           </div>
         </div>
 
@@ -700,6 +768,15 @@ export function AnalyzerPage({
         onExplainFinding={onExplainFinding}
         onGenerateTicket={onGenerateTicket}
       />
+
+      {showExportDialog && (
+        <ExportReportDialog
+          snapshot={sampleSnapshot}
+          isSample={true}
+          comparison={null}
+          onClose={() => setShowExportDialog(false)}
+        />
+      )}
     </div>
   )
 }
