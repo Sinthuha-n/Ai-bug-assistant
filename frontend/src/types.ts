@@ -323,6 +323,33 @@ export interface ExplainSecurityFindingResponse {
   cached: boolean;
 }
 
+export interface SecurityFixTicketResponse {
+  repository: string;
+  commitSha: string;
+  findingId: string;
+  findingType: string;
+  category: string;
+  originalSeverity: string;
+  confidence: string;
+  packageName: string | null;
+  affectedVersion: string | null;
+  verifiedFixedVersions: string[];
+  advisoryReferences: string[];
+  filePath: string | null;
+  startLine: number | null;
+  endLine: number | null;
+  sanitizedEvidence: string;
+  title: string;
+  problemDescription: string;
+  securityImpact: string;
+  affectedLocationsSummary: string;
+  recommendedRemediation: string;
+  acceptanceCriteria: string[];
+  verificationChecklist: string[];
+  limitationsAndNotes: string[];
+  aiGenerated: boolean;
+}
+
 export interface RepositoryInspectResponse {
   repository: string;
   defaultBranch: string;

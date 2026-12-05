@@ -33,7 +33,8 @@ public class SecurityConfig {
                                     "/api/issues/similar",
                                     "/api/projects",
                                     "/api/repositories/inspect",
-                                    "/api/repositories/security/explain"
+                                    "/api/repositories/security/explain",
+                                    "/api/repositories/security/ticket"
                             ).authenticated()
                             .anyRequest().permitAll()
                     )

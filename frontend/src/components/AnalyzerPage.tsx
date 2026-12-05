@@ -9,7 +9,7 @@ import {
   SAMPLE_VULNERABILITIES,
 } from '../sampleAnalysis'
 import type { CodeAnalysisResult, MetricStatus, RepositoryInspectResponse } from '../types'
-import type { ExplainHandler } from '../useFindingExplanation'
+import type { ExplainHandler, GenerateTicketHandler } from '../useFindingExplanation'
 import { DependenciesSection } from './DependenciesSection'
 import { SecurityDashboardSection } from './SecurityDashboardSection'
 import { SourceSecuritySection } from './SourceSecuritySection'
@@ -21,6 +21,7 @@ interface AnalyzerPageProps {
   onShowSample?: () => void
   onAddToCompare?: () => void
   onExplainFinding?: ExplainHandler
+  onGenerateTicket?: GenerateTicketHandler
 }
 
 function formatMetricStatus(status: MetricStatus): string {
@@ -176,6 +177,7 @@ export function AnalyzerPage({
   onShowSample,
   onAddToCompare,
   onExplainFinding,
+  onGenerateTicket,
 }: AnalyzerPageProps) {
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     SAMPLE_ANALYSIS.categories[0].id,
@@ -480,6 +482,7 @@ export function AnalyzerPage({
             repository={inspectedRepo.repository}
             label={`Commit ${inspectedRepo.shortSha}`}
             onExplainFinding={onExplainFinding}
+            onGenerateTicket={onGenerateTicket}
           />
         )}
 
@@ -496,6 +499,7 @@ export function AnalyzerPage({
             repository={inspectedRepo.repository}
             label={`Commit ${inspectedRepo.shortSha}`}
             onExplainFinding={onExplainFinding}
+            onGenerateTicket={onGenerateTicket}
           />
         )}
 
@@ -505,6 +509,7 @@ export function AnalyzerPage({
             label={`Commit ${inspectedRepo.shortSha}`}
             repository={inspectedRepo.repository}
             onExplainFinding={onExplainFinding}
+            onGenerateTicket={onGenerateTicket}
           />
         )}
 
@@ -672,6 +677,7 @@ export function AnalyzerPage({
         repository={SAMPLE_ANALYSIS.repository}
         label="Sample security dashboard"
         onExplainFinding={onExplainFinding}
+        onGenerateTicket={onGenerateTicket}
       />
 
       <DependenciesSection
@@ -684,6 +690,7 @@ export function AnalyzerPage({
         repository={SAMPLE_ANALYSIS.repository}
         label="Sample vulnerabilities"
         onExplainFinding={onExplainFinding}
+        onGenerateTicket={onGenerateTicket}
       />
 
       <SourceSecuritySection
@@ -691,6 +698,7 @@ export function AnalyzerPage({
         repository={SAMPLE_ANALYSIS.repository}
         label="Sample security scan"
         onExplainFinding={onExplainFinding}
+        onGenerateTicket={onGenerateTicket}
       />
     </div>
   )

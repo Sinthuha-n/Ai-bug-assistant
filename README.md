@@ -213,6 +213,13 @@ Groups confirmed dependency advisories and heuristic source-code findings by rep
   - Original scanner severity and verified OSV `fixedVersions` are preserved; unverified dependency versions referenced by the model are flagged in `limitationsAndQuestions`.
   - Enforces hosted OIDC authentication and per-user daily AI request quotas, caches repeated requests per finding and commit, and provides prewritten sample explanations in offline demo mode.
 
+### AI Security Fix Ticket Generation
+
+Connects the Repository Security Analyzer directly to the AI Bug Assistant:
+
+- **Endpoint:** `POST /api/repositories/security/ticket` retrieves the verified finding from the user's authorized analysis (`repository` + `commitSha`), enforces hosted authentication and daily AI quotas, and generates a structured, editable fix ticket (`title`, `problemDescription`, `securityImpact`, `recommendedRemediation`, `acceptanceCriteria`, `verificationChecklist`, and `limitationsAndNotes`).
+- **Analyzer → Bug Assistant Workflow:** Clicking **Generate Fix Ticket** on any finding in **Vulnerabilities**, **Source Code Security**, or **Affected Files** populates the Bug Assistant with preserved repository/commit/severity/advisory references. Users can edit all ticket fields before exporting via **Copy Markdown**, **Download .md**, or publishing to GitHub with explicit confirmation (offline demo mode uses prewritten sample tickets with zero API calls).
+
 ### Importing Issues
 
 Send a JSON payload with `projectId`, `issueId`, `title`, `description`, and optional `url`. Repeated imports update existing rows instead of creating duplicates:

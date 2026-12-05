@@ -11,6 +11,7 @@ import type {
   DraftBugReportResponse,
   PublishGitHubIssueResponse,
   QuestionAnswer,
+  SecurityFixTicketResponse,
   SimilarIssuesResponse,
 } from '../types'
 
@@ -22,6 +23,7 @@ export interface BugAssistantProps {
   apiBaseUrl?: string
   hostedDuplicateSearchEnabled?: boolean
   initialAuthSession?: AuthSession | null
+  initialSecurityTicket?: SecurityFixTicketResponse | null
   onSignIn?: () => void
 }
 
@@ -44,6 +46,7 @@ export function BugAssistantPage({
   apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '',
   hostedDuplicateSearchEnabled = import.meta.env.VITE_HOSTED_DUPLICATE_SEARCH_ENABLED === 'true',
   initialAuthSession,
+  initialSecurityTicket,
   onSignIn,
 }: BugAssistantProps) {
   const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
@@ -77,6 +80,57 @@ export function BugAssistantPage({
   const [publishedIssue, setPublishedIssue] = useState<PublishGitHubIssueResponse | null>(null)
   const [copied, setCopied] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [securityTicketMeta, setSecurityTicketMeta] = useState<SecurityFixTicketResponse | null>(null)
+
+  useEffect(() => {
+    if (!initialSecurityTicket) {
+      return
+    }
+    const t = initialSecurityTicket
+    const actualParts: string[] = [
+      t.problemDescription,
+      `Potential security impact: ${t.securityImpact}`,
+      `Original severity: ${t.originalSeverity} (${t.findingType === 'DEPENDENCY' ? 'Confirmed advisory' : `Heuristic · ${t.confidence}`})`,
+      `Affected location: ${t.affectedLocationsSummary}`,
+    ]
+    if (t.sanitizedEvidence) {
+      actualParts.push(`Sanitized evidence: ${t.sanitizedEvidence}`)
+    }
+    if (t.advisoryReferences.length > 0) {
+      actualParts.push(`Advisory references: ${t.advisoryReferences.join(', ')}`)
+    }
+
+    const expectedParts: string[] = [t.recommendedRemediation]
+    if (t.verifiedFixedVersions.length > 0) {
+      expectedParts.push(`Verified fixed versions: ${t.verifiedFixedVersions.join(', ')}`)
+    }
+    if (t.acceptanceCriteria.length > 0) {
+      expectedParts.push(
+        `Acceptance criteria:\n${t.acceptanceCriteria.map((c) => `- ${c}`).join('\n')}`,
+      )
+    }
+
+    const checklistAndNotes = [...t.verificationChecklist, ...t.limitationsAndNotes]
+
+    setSecurityTicketMeta(t)
+    setDraft({
+      title: t.title,
+      actualBehaviour: actualParts.join('\n\n'),
+      expectedBehaviour: expectedParts.join('\n\n'),
+      missingQuestions: checklistAndNotes,
+    })
+    setDraftSource(t.aiGenerated ? 'ai' : 'sample')
+    setReportText(
+      `Security finding ${t.findingId} (${t.originalSeverity}) in ${t.repository} @ ${t.commitSha.slice(0, 7)}: ${t.affectedLocationsSummary}`,
+    )
+    setSourceReportText(
+      `Security finding ${t.findingId} (${t.originalSeverity}) in ${t.repository} @ ${t.commitSha.slice(0, 7)}`,
+    )
+    setError(null)
+    setPublishError(null)
+    setPublishedIssue(null)
+    setShowPublishPreview(false)
+  }, [initialSecurityTicket])
 
   const isBlank = reportText.trim().length === 0
   const canUseLiveAi = !isDemoMode && (!isHostedMode || authSession !== null)
@@ -546,10 +600,26 @@ export function BugAssistantPage({
           <section className="card" aria-label="Generated ticket draft">
             <div className="draft-header">
               <h2>Ticket Draft</h2>
-              <span className="badge">
-                {draftSource === 'sample' ? 'Sample draft' : 'AI-generated draft'}
-              </span>
+              <div className="stack-pills">
+                <span className="badge">
+                  {draftSource === 'sample' ? 'Sample draft' : 'AI-generated draft'}
+                </span>
+                {securityTicketMeta && (
+                  <span className="badge badge-partial">
+                    Security Ticket · {securityTicketMeta.originalSeverity}
+                  </span>
+                )}
+              </div>
             </div>
+
+            {securityTicketMeta && (
+              <div className="ai-explain-evidence-box" aria-label="Security ticket source reference">
+                <strong>Source Finding:</strong> <code>{securityTicketMeta.findingId}</code> (
+                {securityTicketMeta.category}) in <code>{securityTicketMeta.repository}</code> @{' '}
+                <code>{securityTicketMeta.commitSha.slice(0, 7)}</code> ·{' '}
+                <code>{securityTicketMeta.affectedLocationsSummary}</code>
+              </div>
+            )}
 
             <div className="stack">
               <div>

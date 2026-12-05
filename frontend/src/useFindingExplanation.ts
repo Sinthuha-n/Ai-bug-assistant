@@ -5,6 +5,10 @@ export type ExplainHandler = (
   request: ExplainSecurityFindingRequest,
 ) => Promise<ExplainSecurityFindingResponse>
 
+export type GenerateTicketHandler = (
+  request: ExplainSecurityFindingRequest,
+) => Promise<void>
+
 interface ExplanationEntryState {
   loading: boolean
   error: string | null
@@ -80,4 +84,31 @@ export function useFindingExplanation(onExplain?: ExplainHandler) {
   }
 
   return { entries, requestExplanation, retryExplanation }
+}
+
+export function useSecurityTicketAction(onGenerateTicket?: GenerateTicketHandler) {
+  const [loadingKey, setLoadingKey] = useState<string | null>(null)
+  const [errorKey, setErrorKey] = useState<string | null>(null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  async function triggerTicket(key: string, req: ExplainSecurityFindingRequest) {
+    if (!onGenerateTicket || loadingKey !== null) {
+      return
+    }
+    setLoadingKey(key)
+    setErrorKey(null)
+    setErrorMessage(null)
+    try {
+      await onGenerateTicket(req)
+    } catch (err) {
+      setErrorKey(key)
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Unable to generate security fix ticket.',
+      )
+    } finally {
+      setLoadingKey(null)
+    }
+  }
+
+  return { loadingKey, errorKey, errorMessage, triggerTicket }
 }

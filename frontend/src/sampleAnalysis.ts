@@ -4,6 +4,7 @@ import type {
   ExplainSecurityFindingResponse,
   FileSecurityReportResult,
   SecurityDashboardResult,
+  SecurityFixTicketResponse,
   SecurityScanResult,
   VulnerabilityAnalysisResult,
 } from './types'
@@ -845,5 +846,81 @@ export const SAMPLE_SECURITY_EXPLANATIONS: Record<string, ExplainSecurityFinding
     limitationsAndQuestions: ['Sample prewritten explanation for offline demo mode.'],
     aiGenerated: false,
     cached: false,
+  },
+}
+
+export const SAMPLE_SECURITY_TICKETS: Record<string, SecurityFixTicketResponse> = {
+  'GHSA-jf85-cpcp-j695': {
+    repository: 'Sinthuha-n/ai-bug-assistant',
+    commitSha: 'sample',
+    findingId: 'GHSA-jf85-cpcp-j695',
+    findingType: 'DEPENDENCY',
+    category: 'Dependency Vulnerability',
+    originalSeverity: 'HIGH',
+    confidence: 'CONFIRMED',
+    packageName: 'lodash',
+    affectedVersion: '4.17.20',
+    verifiedFixedVersions: ['4.17.21'],
+    advisoryReferences: ['https://github.com/advisories/GHSA-jf85-cpcp-j695'],
+    filePath: 'frontend/package-lock.json',
+    startLine: null,
+    endLine: null,
+    sanitizedEvidence: 'lodash@4.17.20 (CVE-2021-23337)',
+    title: '[Security] Upgrade lodash from 4.17.20 to 4.17.21 (GHSA-jf85-cpcp-j695)',
+    problemDescription:
+      'Sample security ticket: lodash@4.17.20 in frontend/package-lock.json is affected by GHSA-jf85-cpcp-j695 (CVE-2021-23337) command injection in template().',
+    securityImpact:
+      'Untrusted options passed to lodash.template() can lead to arbitrary code execution.',
+    affectedLocationsSummary: 'frontend/package-lock.json',
+    recommendedRemediation: 'Upgrade lodash to verified fixed version 4.17.21 and refresh lockfile.',
+    acceptanceCriteria: [
+      'frontend/package-lock.json resolves lodash to >= 4.17.21.',
+      'All frontend unit tests and production builds pass.',
+    ],
+    verificationChecklist: [
+      'Re-run Repository Analyzer dependency & OSV scan to confirm GHSA-jf85-cpcp-j695 is resolved.',
+      'Run npm test && npm run build in frontend/.',
+    ],
+    limitationsAndNotes: ['Sample prewritten security fix ticket for offline demo mode.'],
+    aiGenerated: false,
+  },
+  'SEC-SQLI-001': {
+    repository: 'Sinthuha-n/ai-bug-assistant',
+    commitSha: 'sample',
+    findingId: 'SEC-SQLI-001',
+    findingType: 'SOURCE_CODE',
+    category: 'SQL Injection',
+    originalSeverity: 'HIGH',
+    confidence: 'MEDIUM',
+    packageName: null,
+    affectedVersion: null,
+    verifiedFixedVersions: [],
+    advisoryReferences: [],
+    filePath: 'backend/src/main/java/com/planora/bugassistant/repository/SampleLegacyDao.java',
+    startLine: 28,
+    endLine: 28,
+    sanitizedEvidence: 'return "SELECT * FROM issues WHERE project_id = " + projectId;',
+    title: '[Security] Parameterize SQL query in SampleLegacyDao.java (SEC-SQLI-001)',
+    problemDescription:
+      'Sample security ticket: Potential SQL injection via string concatenation detected at line 28 of SampleLegacyDao.java.',
+    securityImpact:
+      'If projectId is derived from user input without strict validation, attackers could manipulate the SQL query.',
+    affectedLocationsSummary:
+      'backend/src/main/java/com/planora/bugassistant/repository/SampleLegacyDao.java (L28)',
+    recommendedRemediation:
+      'Replace "+" string concatenation with parameterized JdbcTemplate bind parameters.',
+    acceptanceCriteria: [
+      'All dynamic query arguments are bound via ? placeholders.',
+      'Unit/integration tests verify special characters in projectId are safely escaped.',
+    ],
+    verificationChecklist: [
+      'Inspect SampleLegacyDao.java line 28 and run ./mvnw verify.',
+      'Re-run Source Code Security Scan to confirm SEC-SQLI-001 is cleared.',
+    ],
+    limitationsAndNotes: [
+      'Sample prewritten security fix ticket for offline demo mode.',
+      'Heuristic static analysis finding: verify reachability in context.',
+    ],
+    aiGenerated: false,
   },
 }

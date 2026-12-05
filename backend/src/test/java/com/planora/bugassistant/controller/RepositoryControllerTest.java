@@ -14,11 +14,13 @@ import com.planora.bugassistant.dto.ExplainSecurityFindingResponse;
 import com.planora.bugassistant.dto.RepositoryFileEntry;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
 import com.planora.bugassistant.dto.RepositoryMetric;
+import com.planora.bugassistant.dto.SecurityFixTicketResponse;
 import com.planora.bugassistant.service.GitHubRepositoryInspectService;
 import com.planora.bugassistant.service.OpenAiSecurityExplanationService;
 import com.planora.bugassistant.service.QuotaService;
 import com.planora.bugassistant.service.RepositoryAnalysisStore;
 import com.planora.bugassistant.service.RepositoryAnalysisStore.VerifiedFindingContext;
+import com.planora.bugassistant.service.SecurityTicketService;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -47,6 +49,9 @@ class RepositoryControllerTest {
 
     @MockitoBean
     private OpenAiSecurityExplanationService explanationService;
+
+    @MockitoBean
+    private SecurityTicketService securityTicketService;
 
     @MockitoBean
     private QuotaService quotaService;
@@ -171,5 +176,53 @@ class RepositoryControllerTest {
                                 }
                                 """))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void generateSecurityFixTicket_returnsStructuredTicketFromAuthorizedAnalysis() throws Exception {
+        RepositoryInspectResponse snapshot = minimalSnapshot("octocat/Hello-World");
+        when(analysisStore.find("local", "octocat/Hello-World", "abc123456789")).thenReturn(Optional.of(snapshot));
+        when(analysisStore.resolveVerifiedFinding(eq(snapshot), any())).thenReturn(Optional.of(
+                new VerifiedFindingContext(
+                        "GHSA-jf85-cpcp-j695", "DEPENDENCY", "Dependency Vulnerability", "HIGH", "CONFIRMED",
+                        "frontend/package-lock.json", null, null, "lodash", "4.17.20",
+                        List.of("4.17.21"), List.of("CVE-2021-23337"), List.of("https://github.com/advisories/GHSA-jf85-cpcp-j695"),
+                        "lodash@4.17.20", "Command injection"
+                )
+        ));
+        when(quotaService.executeWithQuota(any(), eq("security-ticket"), any()))
+                .thenAnswer(inv -> ((Supplier<?>) inv.getArgument(2)).get());
+        when(securityTicketService.generateTicket(eq("octocat/Hello-World"), eq("abc123456789"), any()))
+                .thenReturn(new SecurityFixTicketResponse(
+                        "octocat/Hello-World", "abc123456789", "GHSA-jf85-cpcp-j695", "DEPENDENCY",
+                        "Dependency Vulnerability", "HIGH", "CONFIRMED", "lodash", "4.17.20",
+                        List.of("4.17.21"), List.of("https://github.com/advisories/GHSA-jf85-cpcp-j695"),
+                        "frontend/package-lock.json", null, null, "lodash@4.17.20",
+                        "Upgrade lodash to 4.17.21 to fix GHSA-jf85-cpcp-j695",
+                        "lodash@4.17.20 is vulnerable to command injection.",
+                        "Remote code execution if untrusted template options are evaluated.",
+                        "frontend/package-lock.json",
+                        "Upgrade lodash to 4.17.21.",
+                        List.of("lodash resolves to 4.17.21"),
+                        List.of("Run npm test"),
+                        List.of(),
+                        true
+                ));
+
+        mockMvc.perform(post("/api/repositories/security/ticket")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "repository": "octocat/Hello-World",
+                                  "commitSha": "abc123456789",
+                                  "findingType": "DEPENDENCY",
+                                  "findingId": "GHSA-jf85-cpcp-j695",
+                                  "packageName": "lodash"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.findingId").value("GHSA-jf85-cpcp-j695"))
+                .andExpect(jsonPath("$.originalSeverity").value("HIGH"))
+                .andExpect(jsonPath("$.title").value("Upgrade lodash to 4.17.21 to fix GHSA-jf85-cpcp-j695"));
     }
 }

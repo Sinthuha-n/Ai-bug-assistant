@@ -1,6 +1,11 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { ExplainSecurityFindingRequest, SecurityScanResult } from '../types'
-import { useFindingExplanation, type ExplainHandler } from '../useFindingExplanation'
+import {
+  useFindingExplanation,
+  useSecurityTicketAction,
+  type ExplainHandler,
+  type GenerateTicketHandler,
+} from '../useFindingExplanation'
 import { SecurityExplanationPanel } from './SecurityExplanationPanel'
 
 interface SourceSecuritySectionProps {
@@ -8,6 +13,7 @@ interface SourceSecuritySectionProps {
   label: string
   repository?: string
   onExplainFinding?: ExplainHandler
+  onGenerateTicket?: GenerateTicketHandler
 }
 
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const
@@ -65,6 +71,7 @@ export function SourceSecuritySection({
   label,
   repository,
   onExplainFinding,
+  onGenerateTicket,
 }: SourceSecuritySectionProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [severityFilter, setSeverityFilter] = useState('ALL')
@@ -72,6 +79,8 @@ export function SourceSecuritySection({
   const [fileFilter, setFileFilter] = useState('ALL')
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({})
   const { entries: aiEntries, requestExplanation, retryExplanation } = useFindingExplanation(onExplainFinding)
+  const { loadingKey: ticketLoadingKey, errorKey: ticketErrorKey, errorMessage: ticketError, triggerTicket } =
+    useSecurityTicketAction(onGenerateTicket)
 
   const statusLabel =
     scan.status === 'MEASURED'
@@ -339,6 +348,16 @@ export function SourceSecuritySection({
                                     : 'Explain with AI'}
                                 </button>
                               )}
+                              {onGenerateTicket && (
+                                <button
+                                  type="button"
+                                  className="button-primary button-compact"
+                                  disabled={ticketLoadingKey !== null}
+                                  onClick={() => void triggerTicket(rowKey, explainReq)}
+                                >
+                                  {ticketLoadingKey === rowKey ? 'Generating…' : 'Generate Fix Ticket'}
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -369,6 +388,25 @@ export function SourceSecuritySection({
                                 explanation={explainState.data}
                                 onRetry={() => void retryExplanation(rowKey, explainReq)}
                               />
+                            </td>
+                          </tr>
+                        )}
+                        {ticketErrorKey === rowKey && ticketError && (
+                          <tr className="vuln-detail-row">
+                            <td colSpan={5}>
+                              <div className="error-banner" role="alert">
+                                <div>
+                                  <strong>Could not generate fix ticket</strong>
+                                  <p>{ticketError}</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  className="button-retry"
+                                  onClick={() => void triggerTicket(rowKey, explainReq)}
+                                >
+                                  Retry
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         )}

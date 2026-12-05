@@ -5,12 +5,13 @@ import { BugAssistantPage, type BugAssistantProps } from './components/BugAssist
 import { ComparePage, type CompareSlot } from './components/ComparePage'
 import { HomePage } from './components/HomePage'
 import { normalizeRoute, type ToolkitRoute } from './router'
-import { SAMPLE_SECURITY_EXPLANATIONS } from './sampleAnalysis'
+import { SAMPLE_SECURITY_EXPLANATIONS, SAMPLE_SECURITY_TICKETS } from './sampleAnalysis'
 import { SAMPLE_COMPARISON_SNAPSHOTS } from './sampleComparison'
 import type {
   ExplainSecurityFindingRequest,
   ExplainSecurityFindingResponse,
   RepositoryInspectResponse,
+  SecurityFixTicketResponse,
 } from './types'
 
 const NAV_ITEMS: Array<{ route: ToolkitRoute; label: string }> = [
@@ -39,6 +40,7 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
   const [inspectedRepo, setInspectedRepo] = useState<RepositoryInspectResponse | null>(null)
   const [compareSlots, setCompareSlots] = useState<CompareSlot[]>([])
   const [baselineId, setBaselineId] = useState<string | null>(null)
+  const [securityTicketDraft, setSecurityTicketDraft] = useState<SecurityFixTicketResponse | null>(null)
   const explanationCacheRef = useRef<Record<string, ExplainSecurityFindingResponse>>({})
 
   useEffect(() => {
@@ -201,6 +203,83 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
     const data = (await response.json()) as ExplainSecurityFindingResponse
     explanationCacheRef.current[cacheKey] = data
     return data
+  }
+
+  async function handleGenerateSecurityTicket(
+    request: ExplainSecurityFindingRequest,
+  ): Promise<void> {
+    if (isDemoMode || request.commitSha === 'sample') {
+      const sample = SAMPLE_SECURITY_TICKETS[request.findingId]
+      const ticket: SecurityFixTicketResponse = sample ?? {
+        repository: request.repository || 'Sinthuha-n/ai-bug-assistant',
+        commitSha: 'sample',
+        findingId: request.findingId,
+        findingType: request.findingType,
+        category: request.findingType === 'DEPENDENCY' ? 'Dependency Vulnerability' : 'Security Finding',
+        originalSeverity: 'MEDIUM',
+        confidence: 'MEDIUM',
+        packageName: request.packageName ?? null,
+        affectedVersion: null,
+        verifiedFixedVersions: [],
+        advisoryReferences: [],
+        filePath: request.filePath ?? null,
+        startLine: request.startLine ?? null,
+        endLine: request.startLine ?? null,
+        sanitizedEvidence: '',
+        title: `[Security] Address ${request.findingId}`,
+        problemDescription: `Sample offline fix ticket for ${request.findingId}.`,
+        securityImpact: 'Review this finding against runtime usage and input validation.',
+        affectedLocationsSummary: request.filePath ?? 'Repository snapshot',
+        recommendedRemediation: 'Apply the recommended fix and verify with tests.',
+        acceptanceCriteria: ['Finding is resolved in Repository Analyzer.'],
+        verificationChecklist: ['Re-run tests and security scan.'],
+        limitationsAndNotes: ['Sample prewritten security fix ticket for offline demo mode.'],
+        aiGenerated: false,
+      }
+      setSecurityTicketDraft(ticket)
+      navigate('/bug-assistant')
+      return
+    }
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    }
+    const session =
+      bugAssistantProps.initialAuthSession !== undefined
+        ? bugAssistantProps.initialAuthSession
+        : isHostedMode
+          ? readAuthSessionFromCallbackOrStorage()
+          : null
+    if (session?.token) {
+      headers.Authorization = `Bearer ${session.token}`
+    }
+
+    const endpoint = apiBaseUrl
+      ? `${apiBaseUrl.replace(/\/$/, '')}/api/repositories/security/ticket`
+      : '/api/repositories/security/ticket'
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(request),
+    })
+
+    if (!response.ok) {
+      let message = `Request failed with status ${response.status}.`
+      try {
+        const errorBody = await response.json()
+        if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
+          message = errorBody.message
+        }
+      } catch {
+        // Ignore non-JSON error responses.
+      }
+      throw new Error(message)
+    }
+
+    const ticket = (await response.json()) as SecurityFixTicketResponse
+    setSecurityTicketDraft(ticket)
+    navigate('/bug-assistant')
   }
 
   async function handleAnalyzeRepository() {
@@ -410,6 +489,7 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
             onShowSample={() => setInspectedRepo(null)}
             onAddToCompare={inspectedRepo ? handleUseAnalyzerSnapshot : undefined}
             onExplainFinding={handleExplainSecurityFinding}
+            onGenerateTicket={handleGenerateSecurityTicket}
           />
         )}
         {route === '/compare' && (
@@ -427,7 +507,12 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
             onNavigate={navigate}
           />
         )}
-        {route === '/bug-assistant' && <BugAssistantPage {...bugAssistantProps} />}
+        {route === '/bug-assistant' && (
+          <BugAssistantPage
+            {...bugAssistantProps}
+            initialSecurityTicket={securityTicketDraft}
+          />
+        )}
       </main>
     </div>
   )
