@@ -611,9 +611,9 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     render(<App />)
 
     expect(
-      screen.getByRole('heading', { name: 'See what’s inside a codebase.' }),
+      screen.getByRole('heading', { name: 'Understand every repository before you ship.' }),
     ).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Analyze a repo' }).getAttribute('href')).toBe('#analyzer-section')
+    expect(screen.getByRole('link', { name: 'Analyze a repository' }).getAttribute('href')).toBe('#analyzer-section')
     expect(screen.getByRole('button', { name: 'Try demo' })).toBeTruthy()
     expect(screen.getByLabelText('GitHub repository URL')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Analyze' }) as HTMLButtonElement).disabled).toBe(true)
@@ -623,10 +623,11 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     expect(preview.textContent).toContain('74')
     expect(preview.textContent).toContain('Moderate–High')
     expect(preview.textContent).toContain('Architecture & Modules')
-    expect(preview.textContent).toContain('BugReportController.java')
-    expect(screen.getByRole('link', { name: /Explore full sample result/i }).getAttribute('href')).toBe('/analyzer')
-    expect(screen.getByRole('link', { name: /Open Compare/i }).getAttribute('href')).toBe('/compare')
-    expect(screen.getByRole('link', { name: /Open Bug Assistant/i }).getAttribute('href')).toBe('/bug-assistant')
+    expect(screen.getByRole('button', { name: 'Explore Complexity Analyzer →' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open Security Page' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open Compare' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open Bug Assistant' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open Reports' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /GitHub Repo/i }).getAttribute('href')).toBe(
       'https://github.com/Sinthuha-n/Ai-bug-assistant',
     )
@@ -639,8 +640,10 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     const mainNav = screen.getByLabelText('Main navigation')
     const homeNav = within(mainNav).getByRole('link', { name: 'Home' })
     expect(homeNav.getAttribute('aria-current')).toBe('page')
+    expect(within(mainNav).getByRole('link', { name: 'Security' })).toBeTruthy()
+    expect(within(mainNav).getByRole('link', { name: 'Reports' })).toBeTruthy()
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Try sample' })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: 'Try sample analysis' })[0])
 
     expect(window.location.pathname).toBe('/analyzer')
     expect(screen.getByText('Sample analysis')).toBeTruthy()
@@ -1108,12 +1111,13 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
 
   it('displays sample vulnerabilities with severity counts, search, filters, and expandable details in demo mode', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    window.history.replaceState(null, '', '/analyzer')
+    window.history.replaceState(null, '', '/security')
     render(<App isDemoMode={true} />)
 
     expect(fetchSpy).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Vulnerabilities \(/i }))
     const vulnSection = screen.getByLabelText('Vulnerabilities')
-    expect(vulnSection.textContent).toContain('Sample vulnerabilities')
+    expect(vulnSection.textContent).toContain('Sample analysis')
     expect(vulnSection.textContent).toContain('GHSA-jf85-cpcp-j695')
     expect(vulnSection.textContent).toContain('CVE-2021-23337')
     expect(vulnSection.textContent).toContain('GHSA-93q8-gq69-wqmw')
@@ -1209,6 +1213,9 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
 
+    await screen.findByLabelText('Live repository snapshot')
+    fireEvent.click(screen.getByRole('button', { name: 'Open Security Analysis' }))
+    fireEvent.click(screen.getByRole('button', { name: /Vulnerabilities \(/i }))
     const vulnSection = await screen.findByLabelText('Vulnerabilities')
     expect(vulnSection.textContent).toContain('No known vulnerabilities found across 2 scanned package(s).')
 
@@ -1220,6 +1227,9 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
 
+    await screen.findByLabelText('Live repository snapshot')
+    fireEvent.click(screen.getByRole('button', { name: 'Open Security Analysis' }))
+    fireEvent.click(screen.getByRole('button', { name: /Vulnerabilities \(/i }))
     const unavailableSection = await screen.findByLabelText('Vulnerabilities')
     expect(unavailableSection.textContent).toContain('Vulnerability scan unavailable')
     expect(unavailableSection.textContent).toContain('OSV API rate limit exceeded.')
@@ -1227,12 +1237,13 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
 
   it('displays sample source code security findings with filters and expandable details in demo mode', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    window.history.replaceState(null, '', '/analyzer')
+    window.history.replaceState(null, '', '/security')
     render(<App isDemoMode={true} />)
 
     expect(fetchSpy).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Remediation \(/i }))
     const secSection = screen.getByLabelText('Source code security')
-    expect(secSection.textContent).toContain('Sample security scan')
+    expect(secSection.textContent).toContain('Sample analysis')
     expect(secSection.textContent).toContain('SEC-SQLI-001')
     expect(secSection.textContent).toContain('SEC-XSS-001')
 
@@ -1312,6 +1323,9 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
 
+    await screen.findByLabelText('Live repository snapshot')
+    fireEvent.click(screen.getByRole('button', { name: 'Open Security Analysis' }))
+    fireEvent.click(screen.getByRole('button', { name: /Remediation \(/i }))
     const secSection = await screen.findByLabelText('Source code security')
     expect(secSection.textContent).toContain('Partial scan')
     expect(secSection.textContent).toContain('Unsupported language files (1 shown):')
@@ -1322,37 +1336,30 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
 
   it('displays sample security dashboard with risk score, coverage, severity chart filters, and inspectable evidence', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    window.history.replaceState(null, '', '/analyzer')
+    window.history.replaceState(null, '', '/security')
     render(<App isDemoMode={true} />)
 
     expect(fetchSpy).not.toHaveBeenCalled()
-    const dashboard = screen.getByLabelText('Security dashboard')
-    expect(dashboard.textContent).toContain('Sample security dashboard')
-    expect(dashboard.textContent).toContain('34')
-    expect(dashboard.textContent).toContain('Moderate risk')
-    expect(dashboard.textContent).toContain('Provisional')
-    expect(dashboard.textContent).toContain('40%')
-    expect(dashboard.textContent).toContain('83%')
-    expect(dashboard.textContent).toContain('100%')
-
-    // Inspect evidence on the first priority finding
-    const inspectButtons = within(dashboard).getAllByRole('button', { name: 'Inspect evidence' })
-    fireEvent.click(inspectButtons[0])
-    expect(dashboard.textContent).toContain('Aliases: CVE-2021-23337')
-    expect(dashboard.textContent).toContain('frontend/package-lock.json')
+    const overview = screen.getByLabelText('Security overview metrics')
+    expect(overview.textContent).toContain('Dependency Risk Score')
+    expect(overview.textContent).toContain('34')
+    expect(overview.textContent).toContain('Moderate')
+    expect(overview.textContent).toContain('40.0%')
+    expect(overview.textContent).toContain('83.0%')
+    expect(overview.textContent).toContain('100.0%')
 
     // Click Medium severity bar in Severity Distribution chart to filter Priority Findings
-    const chart = within(dashboard).getByLabelText('Severity distribution chart')
+    const chart = screen.getByLabelText('Severity distribution chart')
     const mediumBar = within(chart).getByRole('button', { name: /Medium/i })
     fireEvent.click(mediumBar)
 
-    const priorityList = within(dashboard).getByLabelText('Priority findings')
-    expect(priorityList.textContent).toContain('GHSA-93q8-gq69-wqmw')
-    expect(priorityList.textContent).not.toContain('GHSA-jf85-cpcp-j695')
+    const priorityList = screen.getByLabelText('Priority findings summary')
+    expect(priorityList.textContent).toContain('Unsafe HTML Rendering')
+    expect(priorityList.textContent).not.toContain('lodash@4.17.20')
 
     // Clear filter
     fireEvent.click(within(chart).getByRole('button', { name: /Clear filter/i }))
-    expect(priorityList.textContent).toContain('GHSA-jf85-cpcp-j695')
+    expect(priorityList.textContent).toContain('lodash@4.17.20')
   })
 
   it('renders unavailable risk score when live security dashboard has insufficient scan evidence', async () => {
@@ -1400,22 +1407,24 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
 
-    const dashboard = await screen.findByLabelText('Security dashboard')
-    expect(dashboard.textContent).toContain('Risk unavailable')
-    expect(dashboard.textContent).toContain('Unavailable')
-    expect(dashboard.textContent).toContain('No priority security findings detected.')
+    await screen.findByLabelText('Live repository snapshot')
+    fireEvent.click(screen.getByRole('button', { name: 'Open Security Analysis' }))
+    const overview = await screen.findByLabelText('Security overview metrics')
+    expect(overview.textContent).toContain('UNAVAILABLE')
+    expect(overview.textContent).toContain('N/A')
+    const priority = screen.getByLabelText('Priority findings summary')
+    expect(priority.textContent).toContain('No high-priority security findings were reported for this snapshot.')
   })
 
   it('switches to Affected Files tab in demo mode, navigates file tree, filters, and sorts', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    window.history.replaceState(null, '', '/analyzer')
+    window.history.replaceState(null, '', '/security')
     render(<App isDemoMode={true} />)
 
     expect(fetchSpy).not.toHaveBeenCalled()
-    const dashboard = screen.getByLabelText('Security dashboard')
-    fireEvent.click(within(dashboard).getByRole('tab', { name: /Affected Files \(3\)/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Affected Files \(3\)/i }))
 
-    const affectedSection = within(dashboard).getByLabelText('Affected files report')
+    const affectedSection = screen.getByLabelText('Affected files report')
     const treePanel = within(affectedSection).getByLabelText('Repository file tree')
     expect(treePanel.textContent).toContain('frontend/')
     expect(treePanel.textContent).toContain('package-lock.json')
@@ -1461,9 +1470,10 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
 
   it('loads sample AI vulnerability explanation without API calls and copies suggested fix in demo mode', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    window.history.replaceState(null, '', '/analyzer')
+    window.history.replaceState(null, '', '/security')
     render(<App isDemoMode={true} />)
 
+    fireEvent.click(screen.getByRole('button', { name: /Vulnerabilities \(/i }))
     const vulnSection = screen.getByLabelText('Vulnerabilities')
     const explainButtons = within(vulnSection).getAllByRole('button', { name: 'Explain with AI' })
     fireEvent.click(explainButtons[0])
@@ -1580,6 +1590,9 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
 
+    await screen.findByLabelText('Live repository snapshot')
+    fireEvent.click(screen.getByRole('button', { name: 'Open Security Analysis' }))
+    fireEvent.click(screen.getByRole('button', { name: /Remediation \(/i }))
     const secSection = await screen.findByLabelText('Source code security')
     fireEvent.click(within(secSection).getByRole('button', { name: 'Explain with AI' }))
 
@@ -1595,9 +1608,10 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
 
   it('generates offline sample fix ticket from Analyzer, opens Bug Assistant, and exports edited Markdown without API calls', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    window.history.replaceState(null, '', '/analyzer')
+    window.history.replaceState(null, '', '/security')
     render(<App isDemoMode={true} />)
 
+    fireEvent.click(screen.getByRole('button', { name: /Vulnerabilities \(/i }))
     const vulnSection = screen.getByLabelText('Vulnerabilities')
     const ticketButtons = within(vulnSection).getAllByRole('button', { name: 'Generate Fix Ticket' })
     fireEvent.click(ticketButtons[0])
@@ -1729,6 +1743,9 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
 
+    await screen.findByLabelText('Live repository snapshot')
+    fireEvent.click(screen.getByRole('button', { name: 'Open Security Analysis' }))
+    fireEvent.click(screen.getByRole('button', { name: /Remediation \(/i }))
     const secSection = await screen.findByLabelText('Source code security')
     fireEvent.click(within(secSection).getByRole('button', { name: 'Generate Fix Ticket' }))
 
@@ -1894,5 +1911,31 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     await waitFor(() => {
       expect(dialog.textContent).toContain('Downloaded octocat-report-test-1234567-complete.pdf')
     })
+  })
+
+  it('supports dedicated Reports page offline exports for Complete, Complexity, Security, and Comparison reports', () => {
+    const createObjectURL = vi.fn(() => 'blob:reports-page')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL })
+    const originalCreateElement = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const el = originalCreateElement(tagName)
+      if (tagName.toLowerCase() === 'a') {
+        vi.spyOn(el as HTMLAnchorElement, 'click').mockImplementation(() => {})
+      }
+      return el
+    })
+
+    window.history.replaceState(null, '', '/reports')
+    render(<App isDemoMode={true} />)
+
+    expect(screen.getByRole('heading', { name: 'Analysis Reports' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Security Report/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Download Markdown' }))
+    expect(screen.getByRole('status').textContent).toContain('Sinthuha-n-ai-bug-assistant-sample-security.md')
+
+    fireEvent.click(screen.getByRole('button', { name: /Comparison Report/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
+    expect(screen.getByRole('status').textContent).toContain('Sinthuha-n-ai-bug-assistant-sample-comparison.pdf')
   })
 })

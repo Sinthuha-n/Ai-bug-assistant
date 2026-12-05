@@ -4,9 +4,12 @@ import { AnalyzerPage } from './components/AnalyzerPage'
 import { BugAssistantPage, type BugAssistantProps } from './components/BugAssistantPage'
 import { ComparePage, type CompareSlot } from './components/ComparePage'
 import { HomePage } from './components/HomePage'
+import { ReportsPage } from './components/ReportsPage'
+import { SecurityPage } from './components/SecurityPage'
+import { DevToolkitLogo } from './components/VisualPrimitives'
 import { normalizeRoute, type ToolkitRoute } from './router'
-import type { ReportFormat, ReportType } from './reportExport'
 import { SAMPLE_SECURITY_EXPLANATIONS, SAMPLE_SECURITY_TICKETS } from './sampleAnalysis'
+import { SAMPLE_COMPARISON_SNAPSHOTS } from './sampleComparison'
 import { SAMPLE_COMPARISON_SNAPSHOTS, SAMPLE_SECURITY_TREND_SNAPSHOTS } from './sampleComparison'
 import type {
   ExplainSecurityFindingRequest,
@@ -18,8 +21,10 @@ import type {
 const NAV_ITEMS: Array<{ route: ToolkitRoute; label: string }> = [
   { route: '/', label: 'Home' },
   { route: '/analyzer', label: 'Analyzer' },
+  { route: '/security', label: 'Security' },
   { route: '/compare', label: 'Compare' },
   { route: '/bug-assistant', label: 'Bug Assistant' },
+  { route: '/reports', label: 'Reports' },
 ]
 
 export interface AppProps extends BugAssistantProps {
@@ -75,412 +80,394 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
     navigate('/analyzer')
   }
 
-  async function fetchRepositorySnapshot(
-    targetUrl: string,
-    commitSha?: string,
-  ): Promise<RepositoryInspectResponse> {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    }
-    const session =
-      bugAssistantProps.initialAuthSession !== undefined
-        ? bugAssistantProps.initialAuthSession
-        : isHostedMode
-          ? readAuthSessionFromCallbackOrStorage()
-          : null
-    if (session?.token) {
-      headers.Authorization = `Bearer ${session.token}`
-    }
+  async function fetchRepositorySnapshot(targetUrl: string): Promise<RepositoryInspectResponse> {
+    async function fetchRepositorySnapshot(
+      targetUrl: string,
+      commitSha?: string,
+    ): Promise<RepositoryInspectResponse> {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      }
+      const session =
+        bugAssistantProps.initialAuthSession !== undefined
+          ? bugAssistantProps.initialAuthSession
+          : isHostedMode
+            ? readAuthSessionFromCallbackOrStorage()
+            : null
+      if (session?.token) {
+        headers.Authorization = `Bearer ${session.token}`
+      }
 
-    const endpoint = apiBaseUrl
-      ? `${apiBaseUrl.replace(/\/$/, '')}/api/repositories/inspect`
-      : '/api/repositories/inspect'
+      const endpoint = apiBaseUrl
+        ? `${apiBaseUrl.replace(/\/$/, '')}/api/repositories/inspect`
+        : '/api/repositories/inspect'
 
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(
-        commitSha ? { repositoryUrl: targetUrl, commitSha } : { repositoryUrl: targetUrl },
-      ),
-    })
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ repositoryUrl: targetUrl }),
+        body: JSON.stringify(
+          commitSha ? { repositoryUrl: targetUrl, commitSha } : { repositoryUrl: targetUrl },
+        ),
+      })
 
-    if (!response.ok) {
-      let message = `Request failed with status ${response.status}.`
-      try {
-        const errorBody = await response.json()
-        if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
-          message = errorBody.message
+      if (!response.ok) {
+        let message = `Request failed with status ${response.status}.`
+        try {
+          const errorBody = await response.json()
+          if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
+            message = errorBody.message
+          }
+        } catch {
+          // Ignore non-JSON error responses and keep status-based message.
         }
-      } catch {
-        // Ignore non-JSON error responses and keep status-based message.
+        throw new Error(message)
       }
-      throw new Error(message)
+
+      return (await response.json()) as RepositoryInspectResponse
     }
 
-    return (await response.json()) as RepositoryInspectResponse
-  }
-
-  async function handleExplainSecurityFinding(
-    request: ExplainSecurityFindingRequest,
-  ): Promise<ExplainSecurityFindingResponse> {
-    if (isDemoMode || request.commitSha === 'sample') {
-      const sample = SAMPLE_SECURITY_EXPLANATIONS[request.findingId]
-      if (sample) {
-        return sample
-      }
-      return {
-        findingId: request.findingId,
-        findingType: request.findingType,
-        category: request.findingType === 'DEPENDENCY' ? 'Dependency Vulnerability' : 'Static Security Finding',
-        severity: 'MEDIUM',
-        confidence: 'MEDIUM',
-        filePath: request.filePath ?? null,
-        startLine: request.startLine ?? null,
-        endLine: request.startLine ?? null,
-        packageName: request.packageName ?? null,
-        affectedVersion: null,
-        verifiedFixedVersions: [],
-        advisoryAliases: [],
-        advisoryReferences: [],
-        sanitizedEvidence: '',
-        simpleExplanation: `Sample offline explanation for ${request.findingId}.`,
-        securityImpact: 'Review this finding against your runtime usage and input validation.',
-        detectionReason: `Detected ${request.findingId} in sample repository data.`,
-        remediationSteps: ['Review the affected file or dependency manifest and apply the recommended fix.'],
-        suggestedCorrection: '',
-        verificationChecklist: ['Re-run tests after applying the fix.'],
-        limitationsAndQuestions: ['Sample offline explanation.'],
-        aiGenerated: false,
-        cached: false,
-      }
-    }
-
-    const cacheKey = [
-      request.repository,
-      request.commitSha,
-      request.findingType,
-      request.findingId,
-      request.filePath ?? '',
-      request.startLine ?? 0,
-      request.packageName ?? '',
-    ].join(':')
-
-    const existing = explanationCacheRef.current[cacheKey]
-    if (existing) {
-      return { ...existing, cached: true }
-    }
-
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    }
-    const session =
-      bugAssistantProps.initialAuthSession !== undefined
-        ? bugAssistantProps.initialAuthSession
-        : isHostedMode
-          ? readAuthSessionFromCallbackOrStorage()
-          : null
-    if (session?.token) {
-      headers.Authorization = `Bearer ${session.token}`
-    }
-
-    const endpoint = apiBaseUrl
-      ? `${apiBaseUrl.replace(/\/$/, '')}/api/repositories/security/explain`
-      : '/api/repositories/security/explain'
-
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(request),
-    })
-
-    if (!response.ok) {
-      let message = `Request failed with status ${response.status}.`
-      try {
-        const errorBody = await response.json()
-        if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
-          message = errorBody.message
+    async function handleExplainSecurityFinding(
+      request: ExplainSecurityFindingRequest,
+    ): Promise<ExplainSecurityFindingResponse> {
+      if (isDemoMode || request.commitSha === 'sample') {
+        const sample = SAMPLE_SECURITY_EXPLANATIONS[request.findingId]
+        if (sample) {
+          return sample
         }
-      } catch {
-        // Ignore non-JSON error responses.
+        return {
+          findingId: request.findingId,
+          findingType: request.findingType,
+          category: request.findingType === 'DEPENDENCY' ? 'Dependency Vulnerability' : 'Static Security Finding',
+          severity: 'MEDIUM',
+          confidence: 'MEDIUM',
+          filePath: request.filePath ?? null,
+          startLine: request.startLine ?? null,
+          endLine: request.startLine ?? null,
+          packageName: request.packageName ?? null,
+          affectedVersion: null,
+          verifiedFixedVersions: [],
+          advisoryAliases: [],
+          advisoryReferences: [],
+          sanitizedEvidence: '',
+          simpleExplanation: `Sample offline explanation for ${request.findingId}.`,
+          securityImpact: 'Review this finding against your runtime usage and input validation.',
+          detectionReason: `Detected ${request.findingId} in sample repository data.`,
+          remediationSteps: ['Review the affected file or dependency manifest and apply the recommended fix.'],
+          suggestedCorrection: '',
+          verificationChecklist: ['Re-run tests after applying the fix.'],
+          limitationsAndQuestions: ['Sample offline explanation.'],
+          aiGenerated: false,
+          cached: false,
+        }
       }
-      throw new Error(message)
+
+      const cacheKey = [
+        request.repository,
+        request.commitSha,
+        request.findingType,
+        request.findingId,
+        request.filePath ?? '',
+        request.startLine ?? 0,
+        request.packageName ?? '',
+      ].join(':')
+
+      const existing = explanationCacheRef.current[cacheKey]
+      if (existing) {
+        return { ...existing, cached: true }
+      }
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      }
+      const session =
+        bugAssistantProps.initialAuthSession !== undefined
+          ? bugAssistantProps.initialAuthSession
+          : isHostedMode
+            ? readAuthSessionFromCallbackOrStorage()
+            : null
+      if (session?.token) {
+        headers.Authorization = `Bearer ${session.token}`
+      }
+
+      const endpoint = apiBaseUrl
+        ? `${apiBaseUrl.replace(/\/$/, '')}/api/repositories/security/explain`
+        : '/api/repositories/security/explain'
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(request),
+      })
+
+      if (!response.ok) {
+        let message = `Request failed with status ${response.status}.`
+        try {
+          const errorBody = await response.json()
+          if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
+            message = errorBody.message
+          }
+        } catch {
+          // Ignore non-JSON error responses.
+        }
+        throw new Error(message)
+      }
+
+      const data = (await response.json()) as ExplainSecurityFindingResponse
+      explanationCacheRef.current[cacheKey] = data
+      return data
     }
 
-    const data = (await response.json()) as ExplainSecurityFindingResponse
-    explanationCacheRef.current[cacheKey] = data
-    return data
-  }
-
-  async function handleGenerateSecurityTicket(
-    request: ExplainSecurityFindingRequest,
-  ): Promise<void> {
-    if (isDemoMode || request.commitSha === 'sample') {
-      const sample = SAMPLE_SECURITY_TICKETS[request.findingId]
-      const ticket: SecurityFixTicketResponse = sample ?? {
-        repository: request.repository || 'Sinthuha-n/ai-bug-assistant',
-        commitSha: 'sample',
-        findingId: request.findingId,
-        findingType: request.findingType,
-        category: request.findingType === 'DEPENDENCY' ? 'Dependency Vulnerability' : 'Security Finding',
-        originalSeverity: 'MEDIUM',
-        confidence: 'MEDIUM',
-        packageName: request.packageName ?? null,
-        affectedVersion: null,
-        verifiedFixedVersions: [],
-        advisoryReferences: [],
-        filePath: request.filePath ?? null,
-        startLine: request.startLine ?? null,
-        endLine: request.startLine ?? null,
-        sanitizedEvidence: '',
-        title: `[Security] Address ${request.findingId}`,
-        problemDescription: `Sample offline fix ticket for ${request.findingId}.`,
-        securityImpact: 'Review this finding against runtime usage and input validation.',
-        affectedLocationsSummary: request.filePath ?? 'Repository snapshot',
-        recommendedRemediation: 'Apply the recommended fix and verify with tests.',
-        acceptanceCriteria: ['Finding is resolved in Repository Analyzer.'],
-        verificationChecklist: ['Re-run tests and security scan.'],
-        limitationsAndNotes: ['Sample prewritten security fix ticket for offline demo mode.'],
-        aiGenerated: false,
+    async function handleGenerateSecurityTicket(
+      request: ExplainSecurityFindingRequest,
+    ): Promise<void> {
+      if (isDemoMode || request.commitSha === 'sample') {
+        const sample = SAMPLE_SECURITY_TICKETS[request.findingId]
+        const ticket: SecurityFixTicketResponse = sample ?? {
+          repository: request.repository || 'Sinthuha-n/ai-bug-assistant',
+          commitSha: 'sample',
+          findingId: request.findingId,
+          findingType: request.findingType,
+          category: request.findingType === 'DEPENDENCY' ? 'Dependency Vulnerability' : 'Security Finding',
+          originalSeverity: 'MEDIUM',
+          confidence: 'MEDIUM',
+          packageName: request.packageName ?? null,
+          affectedVersion: null,
+          verifiedFixedVersions: [],
+          advisoryReferences: [],
+          filePath: request.filePath ?? null,
+          startLine: request.startLine ?? null,
+          endLine: request.startLine ?? null,
+          sanitizedEvidence: '',
+          title: `[Security] Address ${request.findingId}`,
+          problemDescription: `Sample offline fix ticket for ${request.findingId}.`,
+          securityImpact: 'Review this finding against runtime usage and input validation.',
+          affectedLocationsSummary: request.filePath ?? 'Repository snapshot',
+          recommendedRemediation: 'Apply the recommended fix and verify with tests.',
+          acceptanceCriteria: ['Finding is resolved in Repository Analyzer.'],
+          verificationChecklist: ['Re-run tests and security scan.'],
+          limitationsAndNotes: ['Sample prewritten security fix ticket for offline demo mode.'],
+          aiGenerated: false,
+        }
+        setSecurityTicketDraft(ticket)
+        navigate('/bug-assistant')
+        return
       }
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      }
+      const session =
+        bugAssistantProps.initialAuthSession !== undefined
+          ? bugAssistantProps.initialAuthSession
+          : isHostedMode
+            ? readAuthSessionFromCallbackOrStorage()
+            : null
+      if (session?.token) {
+        headers.Authorization = `Bearer ${session.token}`
+      }
+
+      const endpoint = apiBaseUrl
+        ? `${apiBaseUrl.replace(/\/$/, '')}/api/repositories/security/ticket`
+        : '/api/repositories/security/ticket'
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(request),
+      })
+
+      if (!response.ok) {
+        let message = `Request failed with status ${response.status}.`
+        try {
+          const errorBody = await response.json()
+          if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
+            message = errorBody.message
+          }
+        } catch {
+          // Ignore non-JSON error responses.
+        }
+        throw new Error(message)
+      }
+
+      const ticket = (await response.json()) as SecurityFixTicketResponse
       setSecurityTicketDraft(ticket)
       navigate('/bug-assistant')
-      return
     }
 
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    }
-    const session =
-      bugAssistantProps.initialAuthSession !== undefined
-        ? bugAssistantProps.initialAuthSession
-        : isHostedMode
-          ? readAuthSessionFromCallbackOrStorage()
-          : null
-    if (session?.token) {
-      headers.Authorization = `Bearer ${session.token}`
-    }
-
-    const endpoint = apiBaseUrl
-      ? `${apiBaseUrl.replace(/\/$/, '')}/api/repositories/security/ticket`
-      : '/api/repositories/security/ticket'
-
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(request),
-    })
-
-    if (!response.ok) {
-      let message = `Request failed with status ${response.status}.`
-      try {
-        const errorBody = await response.json()
-        if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
-          message = errorBody.message
-        }
-      } catch {
-        // Ignore non-JSON error responses.
+    async function handleAnalyzeRepository() {
+      if (isDemoMode || isInspecting || !repoUrl.trim()) {
+        return
       }
-      throw new Error(message)
-    }
 
-    const ticket = (await response.json()) as SecurityFixTicketResponse
-    setSecurityTicketDraft(ticket)
-    navigate('/bug-assistant')
-  }
+      setIsInspecting(true)
+      setInspectError(null)
 
-  async function handleExportLiveReport(
-    reportType: ReportType,
-    format: ReportFormat,
-  ): Promise<void> {
-    if (!inspectedRepo) {
-      return
-    }
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    }
-    const session =
-      bugAssistantProps.initialAuthSession !== undefined
-        ? bugAssistantProps.initialAuthSession
-        : isHostedMode
-          ? readAuthSessionFromCallbackOrStorage()
-          : null
-    if (session?.token) {
-      headers.Authorization = `Bearer ${session.token}`
-    }
-
-    const baselineSlot = compareSlots.find(
-      (s) => s.status === 'success' && s.data && s.data.commitSha !== inspectedRepo.commitSha,
-    )
-
-    const endpoint = apiBaseUrl
-      ? `${apiBaseUrl.replace(/\/$/, '')}/api/repositories/report/export`
-      : '/api/repositories/report/export'
-
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        repository: inspectedRepo.repository,
-        commitSha: inspectedRepo.commitSha,
-        reportType,
-        format,
-        comparisonBaselineRepository: baselineSlot?.data?.repository ?? null,
-        comparisonBaselineCommitSha: baselineSlot?.data?.commitSha ?? null,
-      }),
-    })
-
-    if (!response.ok) {
-      let message = `Export failed with status ${response.status}.`
       try {
-        const errorBody = await response.json()
-        if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
-          message = errorBody.message
-        }
-      } catch {
-        // Ignore non-JSON error responses.
+        const data = await fetchRepositorySnapshot(repoUrl.trim())
+        setInspectedRepo(data)
+        navigate('/analyzer')
+      } catch (err) {
+        setInspectError(
+          err instanceof Error ? err.message : 'Unable to inspect repository. Please try again.',
+        )
+      } finally {
+        setIsInspecting(false)
       }
-      throw new Error(message)
     }
 
-    const blob = await response.blob()
-    const safeRepo = inspectedRepo.repository.replace(/\//g, '-')
-    const ext = format === 'PDF' ? 'pdf' : 'md'
-    const filename = `${safeRepo}-${inspectedRepo.shortSha}-${reportType.toLowerCase()}.${ext}`
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = filename
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
-  }
+    async function runCompareFetch(slotId: string, targetUrl: string) {
+      async function runCompareFetch(slotId: string, targetUrl: string, commitSha?: string) {
+        try {
+          const data = await fetchRepositorySnapshot(targetUrl)
+          const data = await fetchRepositorySnapshot(targetUrl, commitSha)
+          setCompareSlots((prev) =>
+            prev.map((slot) =>
+              slot.id === slotId ? { ...slot, status: 'success', error: null, data } : slot,
+            ),
+          )
+          setBaselineId((prev) => prev ?? slotId)
+        } catch (err) {
+          const message =
+            err instanceof Error ? err.message : 'Unable to inspect repository. Please try again.'
+          setCompareSlots((prev) =>
+            prev.map((slot) =>
+              slot.id === slotId ? { ...slot, status: 'error', error: message } : slot,
+            ),
+          )
+        }
+      }
 
-  async function handleAnalyzeRepository() {
+  async function handleAnalyzeRepository(redirectTarget: ToolkitRoute = '/analyzer') {
     if (isDemoMode || isInspecting || !repoUrl.trim()) {
       return
     }
-
-    setIsInspecting(true)
-    setInspectError(null)
-
+        function handleRetryCompareSlot(slotId: string) {
+          const target = compareSlots.find((s) => s.id === slotId)
+          if (!target || target.source !== 'live') {
+            return
+          }
+          setCompareSlots((prev) =>
+            prev.map((slot) =>
+              slot.id === slotId ? { ...slot, status: 'loading', error: null } : slot,
+            ),
+          )
+          void runCompareFetch(slotId, target.repoUrl)
+        }
     try {
       const data = await fetchRepositorySnapshot(repoUrl.trim())
       setInspectedRepo(data)
-      navigate('/analyzer')
+      navigate(redirectTarget)
     } catch (err) {
       setInspectError(
-        err instanceof Error ? err.message : 'Unable to inspect repository. Please try again.',
+        err instanceof Error ? err.message : 'Could not inspect this repository.',
       )
     } finally {
       setIsInspecting(false)
     }
   }
 
-  async function runCompareFetch(slotId: string, targetUrl: string, commitSha?: string) {
-    try {
-      const data = await fetchRepositorySnapshot(targetUrl, commitSha)
-      setCompareSlots((prev) =>
-        prev.map((slot) =>
-          slot.id === slotId ? { ...slot, status: 'success', error: null, data } : slot,
-        ),
-      )
-      setBaselineId((prev) => prev ?? slotId)
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Unable to inspect repository. Please try again.'
-      setCompareSlots((prev) =>
-        prev.map((slot) =>
-          slot.id === slotId ? { ...slot, status: 'error', error: message } : slot,
-        ),
-      )
-    }
-  }
+        function handleUseAnalyzerSnapshot() {
+          if (!inspectedRepo || compareSlots.length >= 3) {
+            return
+          }
+          const alreadyPresent = compareSlots.some(
+            (slot) =>
+              slot.data?.repository === inspectedRepo.repository &&
+              slot.data?.commitSha === inspectedRepo.commitSha,
+          )
+          if (alreadyPresent) {
+            navigate('/compare')
+            return
+          }
+          const slotId = `analyzer-${Date.now()}`
+          setCompareSlots((prev) => [
+            ...prev,
+            {
+              id: slotId,
+              source: 'live',
+              repoUrl: `https://github.com/${inspectedRepo.repository}`,
+              status: 'success',
+              error: null,
+              data: inspectedRepo,
+            },
+          ])
+          setBaselineId((prev) => prev ?? slotId)
+          navigate('/compare')
+        }
 
-  function handleAddCompareUrl(targetUrl: string, commitSha?: string) {
-    if (isDemoMode || compareSlots.length >= 3) {
-      return
-    }
-    const slotId = `live-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-    setCompareSlots((prev) => [
-      ...prev,
-      {
-        id: slotId,
-        source: 'live',
-        repoUrl: targetUrl,
-        status: 'loading',
-        error: null,
-        data: null,
-      },
-    ])
-    void runCompareFetch(slotId, targetUrl, commitSha)
-  }
+        function handleTrySampleComparison() {
+          const sampleSlots: CompareSlot[] = SAMPLE_COMPARISON_SNAPSHOTS.map((snapshot, index) => ({
+            id: `sample-${index}`,
+            source: 'sample',
+            repoUrl: `https://github.com/${snapshot.repository}`,
+            status: 'success',
+            error: null,
+            data: snapshot,
+          }))
+          setCompareSlots(sampleSlots)
+          setBaselineId(sampleSlots[0].id)
+        }
 
-  function handleRetryCompareSlot(slotId: string) {
-    const target = compareSlots.find((s) => s.id === slotId)
-    if (!target || target.source !== 'live') {
-      return
-    }
-    setCompareSlots((prev) =>
-      prev.map((slot) =>
-        slot.id === slotId ? { ...slot, status: 'loading', error: null } : slot,
-      ),
-    )
-    void runCompareFetch(slotId, target.repoUrl)
-  }
+        function handleTrySampleSecurityTrend() {
+          const trendSlots: CompareSlot[] = SAMPLE_SECURITY_TREND_SNAPSHOTS.map((snapshot, index) => ({
+            id: `sample-trend-${index + 1}`,
+            source: 'sample',
+            repoUrl: `https://github.com/${snapshot.repository}`,
+            status: 'success',
+            error: null,
+            data: snapshot,
+          }))
+          setCompareSlots(trendSlots)
+          setBaselineId(trendSlots[0].id)
+        }
 
-  function handleRemoveCompareSlot(slotId: string) {
-    setCompareSlots((prev) => {
-      const next = prev.filter((s) => s.id !== slotId)
-      if (baselineId === slotId) {
-        const nextSuccess = next.find((s) => s.status === 'success')
-        setBaselineId(nextSuccess ? nextSuccess.id : null)
-      }
-      return next
-    })
-  }
+        return (
+          <div className="toolkit-shell">
+            <header className="top-nav-bar">
+              <div className="top-nav-inner">
+                <a
+                  href="/"
+                  className="brand"
+                  onClick={(event) => handleNavClick(event, '/')}
+                >
+                  <span className="brand-mark" aria-hidden="true">◆</span>
+                  <span>Dev Toolkit</span>
+                </a>
 
-  function handleUseAnalyzerSnapshot() {
-    if (!inspectedRepo || compareSlots.length >= 3) {
-      return
-    }
-    const alreadyPresent = compareSlots.some(
-      (slot) =>
-        slot.data?.repository === inspectedRepo.repository &&
-        slot.data?.commitSha === inspectedRepo.commitSha,
-    )
-    if (alreadyPresent) {
-      navigate('/compare')
-      return
-    }
-    const slotId = `analyzer-${Date.now()}`
-    setCompareSlots((prev) => [
-      ...prev,
-      {
-        id: slotId,
-        source: 'live',
-        repoUrl: `https://github.com/${inspectedRepo.repository}`,
-        status: 'success',
-        error: null,
-        data: inspectedRepo,
-      },
-    ])
-    setBaselineId((prev) => prev ?? slotId)
-    navigate('/compare')
-  }
+                <button
+                  type="button"
+                  className="nav-menu-toggle"
+                  aria-expanded={mobileMenuOpen}
+                  aria-controls="toolkit-primary-nav"
+                  aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                  onClick={() => setMobileMenuOpen((prev) => !prev)}
+                >
+                  <span className="nav-menu-icon" aria-hidden="true">
+                    {mobileMenuOpen ? '✕' : '☰'}
+                  </span>
+                </button>
 
-  function handleTrySampleComparison() {
-    const sampleSlots: CompareSlot[] = SAMPLE_COMPARISON_SNAPSHOTS.map((snapshot, index) => ({
-      id: `sample-${index}`,
-      source: 'sample',
-      repoUrl: `https://github.com/${snapshot.repository}`,
-      status: 'success',
-      error: null,
-      data: snapshot,
-    }))
-    setCompareSlots(sampleSlots)
-    setBaselineId(sampleSlots[0].id)
-  }
+                <div
+                  id="toolkit-primary-nav"
+                  className={`nav-panel ${mobileMenuOpen ? 'nav-panel-open' : ''}`}
+                >
+                  <nav className="nav-links" aria-label="Main navigation">
+                    {NAV_ITEMS.map((item) => {
+                      const isActive = route === item.route
+                      return (
+                        <a
+                          key={item.route}
+                          href={item.route}
+                          className={`nav-link ${isActive ? 'nav-link-active' : ''}`}
+                          aria-current={isActive ? 'page' : undefined}
+                          onClick={(event) => handleNavClick(event, item.route)}
+                        >
+                          {item.label}
+                        </a>
+                      )
+                    })}
+                  </nav>
 
   function handleTrySampleSecurityTrend() {
     const trendSlots: CompareSlot[] = SAMPLE_SECURITY_TREND_SNAPSHOTS.map((snapshot, index) => ({
@@ -504,7 +491,7 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
             className="brand"
             onClick={(event) => handleNavClick(event, '/')}
           >
-            <span className="brand-mark" aria-hidden="true">◆</span>
+            <DevToolkitLogo />
             <span>Dev Toolkit</span>
           </a>
 
@@ -536,22 +523,65 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
                     aria-current={isActive ? 'page' : undefined}
                     onClick={(event) => handleNavClick(event, item.route)}
                   >
-                    {item.label}
-                  </a>
-                )
-              })}
-            </nav>
+                    Try demo
+                  </button>
+                </div>
+              </div>
+            </header>
 
-            <button
-              type="button"
-              className="button-primary button-nav-demo"
-              onClick={handleTrySampleAnalysis}
-            >
-              Try demo
-            </button>
+            <main className={route === '/' ? 'page page-landing' : 'page'}>
+              {route === '/' && (
+                <HomePage
+                  repoUrl={repoUrl}
+                  onRepoUrlChange={(value) => {
+                    setRepoUrl(value)
+                    setInspectError(null)
+                  }}
+                  onAnalyze={() => void handleAnalyzeRepository()}
+                  onTrySample={handleTrySampleAnalysis}
+                  onNavigate={navigate}
+                  isDemoMode={isDemoMode}
+                  isInspecting={isInspecting}
+                  inspectError={inspectError}
+                />
+              )}
+              {route === '/analyzer' && (
+                <AnalyzerPage
+                  inspectedRepo={inspectedRepo}
+                  isLoading={isInspecting}
+                  onShowSample={() => setInspectedRepo(null)}
+                  onAddToCompare={inspectedRepo ? handleUseAnalyzerSnapshot : undefined}
+                  onExplainFinding={handleExplainSecurityFinding}
+                  onGenerateTicket={handleGenerateSecurityTicket}
+                />
+              )}
+              {route === '/compare' && (
+                <ComparePage
+                  slots={compareSlots}
+                  baselineId={baselineId}
+                  isDemoMode={isDemoMode}
+                  hasAnalyzerSnapshot={inspectedRepo !== null}
+                  onSelectBaseline={setBaselineId}
+                  onAddRepositoryUrl={handleAddCompareUrl}
+                  onRetrySlot={handleRetryCompareSlot}
+                  onRemoveSlot={handleRemoveCompareSlot}
+                  onUseAnalyzerSnapshot={handleUseAnalyzerSnapshot}
+                  onTrySampleComparison={handleTrySampleComparison}
+                  onTrySampleSecurityTrend={handleTrySampleSecurityTrend}
+                  onGenerateTicket={handleGenerateSecurityTicket}
+                  onNavigate={navigate}
+                />
+              )}
+              {route === '/bug-assistant' && (
+                <BugAssistantPage
+                  {...bugAssistantProps}
+                  initialSecurityTicket={securityTicketDraft}
+                />
+              )}
+            </main>
           </div>
-        </div>
-      </header>
+        )
+      }
 
       <main className={route === '/' ? 'page page-landing' : 'page'}>
         {route === '/' && (
@@ -573,11 +603,38 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
           <AnalyzerPage
             inspectedRepo={inspectedRepo}
             isLoading={isInspecting}
+            isDemoMode={isDemoMode}
+            repoUrl={repoUrl}
+            inspectError={inspectError}
+            onRepoUrlChange={(value) => {
+              setRepoUrl(value)
+              setInspectError(null)
+            }}
+            onAnalyzeRepo={() => void handleAnalyzeRepository('/analyzer')}
             onShowSample={() => setInspectedRepo(null)}
             onAddToCompare={inspectedRepo ? handleUseAnalyzerSnapshot : undefined}
             onExplainFinding={handleExplainSecurityFinding}
             onGenerateTicket={handleGenerateSecurityTicket}
             onExportLiveReport={handleExportLiveReport}
+            onNavigate={navigate}
+          />
+        )}
+        {route === '/security' && (
+          <SecurityPage
+            inspectedRepo={inspectedRepo}
+            isLoading={isInspecting}
+            isDemoMode={isDemoMode}
+            repoUrl={repoUrl}
+            inspectError={inspectError}
+            onRepoUrlChange={(value) => {
+              setRepoUrl(value)
+              setInspectError(null)
+            }}
+            onAnalyzeRepo={() => void handleAnalyzeRepository('/security')}
+            onShowSample={() => setInspectedRepo(null)}
+            onExplainFinding={handleExplainSecurityFinding}
+            onGenerateTicket={handleGenerateSecurityTicket}
+            onNavigate={navigate}
           />
         )}
         {route === '/compare' && (
@@ -601,6 +658,19 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
           <BugAssistantPage
             {...bugAssistantProps}
             initialSecurityTicket={securityTicketDraft}
+          />
+        )}
+        {route === '/reports' && (
+          <ReportsPage
+            inspectedRepo={inspectedRepo}
+            compareSlots={compareSlots}
+            baselineId={baselineId}
+            onExportLiveReport={
+              inspectedRepo
+                ? (_snapshot, reportType, format) => handleExportLiveReport(reportType, format)
+                : undefined
+            }
+            onNavigate={navigate}
           />
         )}
       </main>

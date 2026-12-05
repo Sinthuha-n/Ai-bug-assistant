@@ -1,8 +1,18 @@
 import type { FormEvent, MouseEvent } from 'react'
 import type { ToolkitRoute } from '../router'
-import { SAMPLE_ANALYSIS } from '../sampleAnalysis'
+import {
+  SAMPLE_ANALYSIS,
+  SAMPLE_CODE_ANALYSIS,
+  SAMPLE_SECURITY_DASHBOARD,
+  SAMPLE_VULNERABILITIES,
+} from '../sampleAnalysis'
 import { SAMPLE_COMPARISON_SNAPSHOTS } from '../sampleComparison'
 import { SAMPLE_DRAFT, SAMPLE_REPORT_TEXT } from '../sampleDraft'
+import {
+  CircularScoreRing,
+  DevToolkitLogo,
+  ScrollReveal,
+} from './VisualPrimitives'
 
 const GITHUB_REPO_URL_PATTERN =
   /^https?:\/\/(?:www\.)?github\.com\/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]+?(?:\.git)?\/?$/i
@@ -66,14 +76,19 @@ export function HomePage({
   }
 
   return (
-    <div className="landing-page">
-      <section className="landing-band" aria-label="Product overview">
+    <div className="landing-page page-enter">
+      <section className="landing-band landing-band-hero" aria-label="Product overview">
         <div className="landing-container hero-split">
           <div className="hero-copy">
-            <p className="hero-eyebrow">Developer Toolkit</p>
-            <h1 className="hero-headline">See what’s inside a codebase.</h1>
+            <span className="hero-pill">
+              <span className="hero-pill-dot" aria-hidden="true" />
+              Developer Toolkit · Complexity, Security &amp; AI Triage
+            </span>
+            <h1 className="hero-headline">
+              Understand every repository before you ship.
+            </h1>
             <p className="hero-lead">
-              Inspect public GitHub snapshots, estimate implementation complexity with file-level evidence, compare repositories side by side, and turn rough bug reports into structured tickets.
+              Inspect public GitHub snapshots with explainable complexity scoring, OSV vulnerability scanning, static security rules, side-by-side comparisons, and AI-assisted fix tickets.
             </p>
 
             <div className="hero-actions">
@@ -82,7 +97,7 @@ export function HomePage({
                 className="button-primary link-button"
                 onClick={handleScrollToAnalyzer}
               >
-                Analyze a repo
+                Analyze a repository
               </a>
               <button
                 type="button"
@@ -90,315 +105,325 @@ export function HomePage({
                 onClick={onTrySample}
                 disabled={isInspecting}
               >
-                Try sample
+                Try sample analysis
+              </button>
+              <button
+                type="button"
+                className="button-ghost"
+                onClick={() => onNavigate('/security')}
+              >
+                Explore Security
               </button>
             </div>
           </div>
 
           <aside className="hero-visual-card" aria-label="Sample analysis preview">
             <div className="home-preview-header">
-              <span className="home-preview-kicker">Sample analysis</span>
-              <span className="badge badge-lavender">{SAMPLE_ANALYSIS.difficultyBand}</span>
+              <span className="home-preview-kicker">Interactive Sample Snapshot</span>
+              <span className="badge badge-violet">{SAMPLE_ANALYSIS.difficultyBand}</span>
             </div>
 
-            <p className="home-preview-repo mono">{SAMPLE_ANALYSIS.repository}</p>
-
-            <div className="home-preview-score-row">
-              <span className="home-preview-score">
-                {SAMPLE_ANALYSIS.overallScore}
-                <span className="home-preview-score-max"> / 100</span>
-              </span>
-              <span className="home-preview-score-label">Overall complexity score</span>
+            <div className="hero-score-split">
+              <CircularScoreRing
+                score={SAMPLE_ANALYSIS.overallScore}
+                size={98}
+                tone="violet"
+                label="Complexity"
+                sublabel="/ 100"
+              />
+              <div>
+                <p className="hero-repo-name mono">{SAMPLE_ANALYSIS.repository}</p>
+                <p className="hint">
+                  Risk score <strong className="mono">{SAMPLE_SECURITY_DASHBOARD.dependencyRiskScore}</strong>/100 ·{' '}
+                  <span className="mono">{SAMPLE_VULNERABILITIES.findings.length}</span> advisories
+                </p>
+                <div className="hero-mini-actions">
+                  <button
+                    type="button"
+                    className="button-secondary button-sm"
+                    onClick={onTrySample}
+                  >
+                    Open in Analyzer
+                  </button>
+                  <button
+                    type="button"
+                    className="button-secondary button-sm"
+                    onClick={() => onNavigate('/security')}
+                  >
+                    Open Security
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <ul className="home-preview-categories">
-              {previewCategories.map((category, index) => {
-                const accent = PREVIEW_BAR_ACCENTS[index % PREVIEW_BAR_ACCENTS.length]
-                const score = category.score ?? 0
-                return (
-                  <li key={category.id} className="home-preview-category">
-                    <div className="home-preview-cat-head">
-                      <span className="home-preview-cat-name">{category.name}</span>
-                      <span className="home-preview-cat-score mono">{score}/100</span>
-                    </div>
-                    <div className="home-preview-bar-track" aria-hidden="true">
-                      <div
-                        className={`home-preview-bar-fill home-preview-bar-${accent}`}
-                        style={{ width: `${score}%` }}
-                      />
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-
-            <div className="hero-evidence-row">
-              <span className="hero-evidence-label">File evidence</span>
-              <code className="hero-evidence-path">{sampleEvidencePath}</code>
+            <div className="home-preview-bars">
+              {previewCategories.map((category, index) => (
+                <div key={category.id} className="home-preview-bar-row">
+                  <div className="home-preview-bar-meta">
+                    <span>{category.name}</span>
+                    <span className="mono">{category.score ?? 0}/100</span>
+                  </div>
+                  <div className="home-preview-bar-track">
+                    <div
+                      className={`home-preview-bar-fill home-preview-bar-${PREVIEW_BAR_ACCENTS[index]}`}
+                      style={{ width: `${category.score ?? 0}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
-
-            <a
-              href="/analyzer"
-              className="home-preview-link"
-              onClick={(event) => {
-                event.preventDefault()
-                onTrySample()
-              }}
-            >
-              <span>Explore full sample result</span>
-              <span aria-hidden="true">→</span>
-            </a>
           </aside>
         </div>
       </section>
 
-      <section className="landing-band landing-band-lavender" aria-label="Compare repositories feature">
-        <div className="landing-container feature-split">
+      <section
+        id="analyzer-section"
+        className="landing-band landing-band-lavender"
+        aria-label="Complexity Analyzer"
+      >
+        <ScrollReveal className="landing-container feature-split">
           <div className="feature-copy">
-            <p className="feature-eyebrow feature-eyebrow-violet">Side-by-side comparison</p>
-            <h2 className="feature-heading">Compare repositories</h2>
-            <p className="feature-description">
-              Benchmark two or three repository snapshots against a chosen baseline. Inspect category score differences, measured weight coverage, and file-level evidence in one aligned table.
+            <p className="hero-eyebrow">01 · Complexity Analyzer</p>
+            <h2>Inspect a public GitHub repository snapshot</h2>
+            <p className="subtitle">
+              Fetch commit-pinned file trees, AST/lexer metrics, dependency inventories, and file-level evidence without ever executing repository code.
             </p>
-            <a
-              href="/compare"
-              className="feature-link"
-              onClick={(event) => {
-                event.preventDefault()
-                onNavigate('/compare')
-              }}
-            >
-              <span>Open Compare</span>
-              <span aria-hidden="true">→</span>
-            </a>
-          </div>
-
-          <div className="feature-visual-card" aria-label="Sample comparison preview">
-            <div className="compare-preview-grid">
-              <div className="compare-preview-col">
-                <div className="compare-preview-top">
-                  <span className="badge">Baseline</span>
-                  <span className="mono compare-preview-sha">{baselineSnapshot.shortSha}</span>
-                </div>
-                <p className="compare-preview-repo mono">{baselineSnapshot.repository}</p>
-                <p className="compare-preview-score">
-                  {baselineSnapshot.complexity?.overallScore}
-                  <span> / 100</span>
-                </p>
-                <span className="badge badge-muted">
-                  {baselineSnapshot.complexity?.difficultyBand}
-                </span>
-              </div>
-
-              <div className="compare-preview-col compare-preview-col-highlight">
-                <div className="compare-preview-top">
-                  <span className="compare-delta-pill">+50 pts Codebase Size</span>
-                  <span className="mono compare-preview-sha">{targetSnapshot.shortSha}</span>
-                </div>
-                <p className="compare-preview-repo mono">{targetSnapshot.repository}</p>
-                <p className="compare-preview-score">
-                  {targetSnapshot.complexity?.overallScore}
-                  <span> / 100</span>
-                </p>
-                <span className="badge badge-lavender">
-                  {targetSnapshot.complexity?.difficultyBand}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="landing-band landing-band-mint" aria-label="Bug Assistant feature">
-        <div className="landing-container feature-split feature-split-reversed">
-          <div className="feature-visual-card" aria-label="Sample bug report transformation preview">
-            <div className="bug-preview-stack">
-              <div className="bug-preview-box">
-                <span className="home-preview-kicker">Rough bug report</span>
-                <p className="bug-preview-raw">{SAMPLE_REPORT_TEXT}</p>
-              </div>
-              <div className="bug-preview-arrow" aria-hidden="true">↓</div>
-              <div className="bug-preview-box bug-preview-box-structured">
-                <div className="home-preview-header">
-                  <span className="home-preview-kicker">Structured draft</span>
-                  <span className="badge badge-mint">Ready to export</span>
-                </div>
-                <p className="bug-preview-title">{SAMPLE_DRAFT.title}</p>
-                <p className="bug-preview-meta">
-                  <strong>Actual:</strong> {SAMPLE_DRAFT.actualBehaviour}
-                </p>
-                <p className="bug-preview-meta">
-                  <strong>Expected:</strong> {SAMPLE_DRAFT.expectedBehaviour}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="feature-copy">
-            <p className="feature-eyebrow feature-eyebrow-mint">Triage &amp; Markdown export</p>
-            <h2 className="feature-heading">Turn bug reports into tickets</h2>
-            <p className="feature-description">
-              Paste rough or mixed Tamil-English bug reports to generate editable ticket drafts with follow-up questions, duplicate search, and clean Markdown export.
-            </p>
-            <a
-              href="/bug-assistant"
-              className="feature-link"
-              onClick={(event) => {
-                event.preventDefault()
-                onNavigate('/bug-assistant')
-              }}
-            >
-              <span>Open Bug Assistant</span>
-              <span aria-hidden="true">→</span>
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <section id="analyzer-section" className="landing-band" aria-label="Interactive repository analyzer">
-        <div className="landing-container">
-          <div className="analyzer-cta-box">
-            <div className="analyzer-cta-header">
-              <h2>Analyze a repository</h2>
-              <p className="subtitle">
-                Enter any public GitHub repository URL to inspect its default-branch snapshot, metrics, and complexity score.
-              </p>
-            </div>
 
             <form onSubmit={handleSubmit} className="stack home-form">
-              <div>
-                <label htmlFor="repo-url" className="label">
-                  GitHub repository URL
-                </label>
+              <label htmlFor="repo-url" className="label">
+                GitHub repository URL
+              </label>
+              <div className="home-input-row">
                 <input
                   id="repo-url"
                   type="url"
-                  className="input"
-                  placeholder="https://github.com/owner/repository"
+                  className="input mono"
                   value={repoUrl}
-                  onChange={(event) => onRepoUrlChange(event.target.value)}
+                  onChange={(e) => onRepoUrlChange(e.target.value)}
+                  placeholder="https://github.com/owner/repository"
+                  disabled={isDemoMode || isInspecting}
                 />
+                <button type="submit" className="button-primary" disabled={!canAnalyze}>
+                  {isInspecting ? 'Analyzing...' : 'Analyze'}
+                </button>
               </div>
-
-              <div className="actions home-actions">
-                {isDemoMode ? (
-                  <>
-                    <button
-                      type="button"
-                      className="button-primary"
-                      onClick={onTrySample}
-                      disabled={isInspecting}
-                    >
-                      Try sample
-                    </button>
-                    <button
-                      type="submit"
-                      className="button-secondary"
-                      disabled={!canAnalyze}
-                    >
-                      {isInspecting ? 'Analyzing...' : 'Analyze'}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="submit"
-                      className="button-primary"
-                      disabled={!canAnalyze}
-                    >
-                      {isInspecting ? 'Analyzing...' : 'Analyze'}
-                    </button>
-                    <button
-                      type="button"
-                      className="button-secondary"
-                      onClick={onTrySample}
-                      disabled={isInspecting}
-                    >
-                      Try sample
-                    </button>
-                  </>
-                )}
-              </div>
-
               {isDemoMode ? (
-                <p className="demo-note">
-                  Static demo mode: live repository inspection is available when running the backend locally. Use <strong>Try sample</strong> to explore a sample report.
+                <p className="hint">
+                  Live GitHub inspection is disabled in offline demo mode. Use{' '}
+                  <strong>Try sample</strong> to explore the full sample snapshot.
                 </p>
               ) : (
-                <p className="demo-note">
-                  Enter a public <code>https://github.com/owner/repo</code> URL to inspect its default-branch snapshot, or click <strong>Try sample</strong>.
+                <p className="hint">
+                  Supports public root GitHub URLs (for example{' '}
+                  <code className="mono">https://github.com/spring-projects/spring-petclinic</code>).
                 </p>
               )}
             </form>
 
             {inspectError && (
               <div className="error-banner" role="alert">
-                <div>
-                  <strong>Could not inspect repository</strong>
-                  <p>{inspectError}</p>
-                </div>
+                {inspectError}
               </div>
             )}
           </div>
-        </div>
+
+          <div className="feature-preview-card">
+            <div className="home-preview-header">
+              <span className="home-preview-kicker">Code &amp; Evidence Preview</span>
+              <span className="badge badge-violet">v1.0.0</span>
+            </div>
+            <p className="hint">
+              Top hotspot:{' '}
+              <strong className="mono">{SAMPLE_CODE_ANALYSIS.topFunctions[0]?.name ?? 'analyzeSnapshot'}</strong>{' '}
+              (complexity <strong className="mono">{SAMPLE_CODE_ANALYSIS.topFunctions[0]?.complexity ?? 11}</strong>)
+            </p>
+            <div className="home-evidence-chip mono">{sampleEvidencePath}</div>
+            <div className="feature-cta-row">
+              <button type="button" className="button-secondary" onClick={onTrySample}>
+                Explore Complexity Analyzer →
+              </button>
+            </div>
+          </div>
+        </ScrollReveal>
       </section>
 
-      <footer className="landing-footer">
-        <div className="landing-container landing-footer-inner">
-          <div className="landing-footer-brand">
-            <span className="brand">
-              <span className="brand-mark" aria-hidden="true">◆</span>
+      <section
+        className="landing-band landing-band-mint"
+        aria-label="Security Analyzer"
+      >
+        <ScrollReveal className="landing-container feature-split feature-split-reverse">
+          <div className="feature-preview-card">
+            <div className="home-preview-header">
+              <span className="home-preview-kicker">Security Posture Preview</span>
+              <span className="badge badge-sev-high">
+                {SAMPLE_SECURITY_DASHBOARD.riskLevel} RISK
+              </span>
+            </div>
+            <div className="security-mini-metrics">
+              <div>
+                <span className="hint">Risk Score</span>
+                <strong className="mono security-mini-num">
+                  {SAMPLE_SECURITY_DASHBOARD.dependencyRiskScore}/100
+                </strong>
+              </div>
+              <div>
+                <span className="hint">Vulnerable Deps</span>
+                <strong className="mono security-mini-num">
+                  {SAMPLE_SECURITY_DASHBOARD.vulnerableDependencyPercent}%
+                </strong>
+              </div>
+              <div>
+                <span className="hint">Critical / High</span>
+                <strong className="mono security-mini-num">
+                  {(SAMPLE_SECURITY_DASHBOARD.combinedSeverityCounts.CRITICAL ?? 0) +
+                    (SAMPLE_SECURITY_DASHBOARD.combinedSeverityCounts.HIGH ?? 0)}
+                </strong>
+              </div>
+            </div>
+            <div className="severity-pill-row">
+              <span className="badge badge-sev-critical">
+                Critical {SAMPLE_SECURITY_DASHBOARD.combinedSeverityCounts.CRITICAL ?? 0}
+              </span>
+              <span className="badge badge-sev-high">
+                High {SAMPLE_SECURITY_DASHBOARD.combinedSeverityCounts.HIGH ?? 0}
+              </span>
+              <span className="badge badge-sev-medium">
+                Medium {SAMPLE_SECURITY_DASHBOARD.combinedSeverityCounts.MEDIUM ?? 0}
+              </span>
+            </div>
+          </div>
+
+          <div className="feature-copy">
+            <p className="hero-eyebrow">02 · Security Analyzer</p>
+            <h2>Dedicated vulnerability &amp; static code security workspace</h2>
+            <p className="subtitle">
+              Separate confirmed OSV dependency advisories from heuristic static code findings, browse affected files with exact line ranges, explain findings with AI, and generate fix tickets.
+            </p>
+            <div className="feature-cta-row">
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => onNavigate('/security')}
+              >
+                Open Security Page
+              </button>
+            </div>
+          </div>
+        </ScrollReveal>
+      </section>
+
+      <section
+        className="landing-band landing-band-blue"
+        aria-label="Compare repositories"
+      >
+        <ScrollReveal className="landing-container feature-split">
+          <div className="feature-copy">
+            <p className="hero-eyebrow">03 · Snapshot Compare</p>
+            <h2>Compare complexity and security trends side by side</h2>
+            <p className="subtitle">
+              Track deltas across repositories or commit snapshots of the same repo. See new, resolved, and unchanged findings with coverage transparency.
+            </p>
+            <div className="feature-cta-row">
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => onNavigate('/compare')}
+              >
+                Open Compare
+              </button>
+            </div>
+          </div>
+
+          <div className="feature-preview-card">
+            <div className="home-preview-header">
+              <span className="home-preview-kicker">Sample Comparison</span>
+              <span className="badge badge-blue">2 snapshots</span>
+            </div>
+            <div className="compare-mini-grid">
+              <div className="compare-mini-box">
+                <span className="hint">Baseline</span>
+                <strong className="mono">{baselineSnapshot.repository}</strong>
+                <span className="mono">
+                  {baselineSnapshot.complexity?.overallScore ?? 'N/A'}/100 · {baselineSnapshot.complexity?.difficultyBand ?? 'Provisional'}
+                </span>
+              </div>
+              <div className="compare-mini-box">
+                <span className="hint">Target</span>
+                <strong className="mono">{targetSnapshot.repository}</strong>
+                <span className="mono">
+                  {targetSnapshot.complexity?.overallScore ?? 'N/A'}/100 · {targetSnapshot.complexity?.difficultyBand ?? 'Provisional'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </ScrollReveal>
+      </section>
+
+      <section
+        className="landing-band"
+        aria-label="AI Bug Assistant and Reports"
+      >
+        <ScrollReveal className="landing-container feature-split feature-split-reverse">
+          <div className="feature-preview-card">
+            <div className="home-preview-header">
+              <span className="home-preview-kicker">AI Bug Assistant Sample</span>
+              <span className="badge badge-violet">Structured JSON → Markdown</span>
+            </div>
+            <p className="hint">
+              Input: <span className="mono">"{SAMPLE_REPORT_TEXT.slice(0, 74)}…"</span>
+            </p>
+            <p className="draft-preview-title">
+              <strong>{SAMPLE_DRAFT.title}</strong>
+            </p>
+            <p className="hint">{SAMPLE_DRAFT.actualBehaviour}</p>
+          </div>
+
+          <div className="feature-copy">
+            <p className="hero-eyebrow">04 · Bug Assistant &amp; Reports</p>
+            <h2>Turn findings and rough notes into actionable tickets &amp; reports</h2>
+            <p className="subtitle">
+              Convert mixed Tamil-English bug reports or detected security vulnerabilities into structured, editable tickets, publish to GitHub, or export PDF and Markdown reports.
+            </p>
+            <div className="feature-cta-row">
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => onNavigate('/bug-assistant')}
+              >
+                Open Bug Assistant
+              </button>
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => onNavigate('/reports')}
+              >
+                Open Reports
+              </button>
+            </div>
+          </div>
+        </ScrollReveal>
+      </section>
+
+      <footer className="site-footer">
+        <div className="landing-container footer-inner">
+          <div className="footer-brand-col">
+            <div className="brand">
+              <DevToolkitLogo />
               <span>Dev Toolkit</span>
-            </span>
-            <p className="landing-footer-note">
-              Repository complexity analysis &amp; AI bug report drafting.
+            </div>
+            <p className="hint">
+              Static repository complexity, dependency &amp; source security analysis, and AI-assisted bug triage.
             </p>
           </div>
 
-          <nav className="landing-footer-links" aria-label="Footer navigation">
-            <a
-              href="/"
-              onClick={(event) => {
-                event.preventDefault()
-                onNavigate('/')
-              }}
-            >
-              Home
-            </a>
-            <a
-              href="/analyzer"
-              onClick={(event) => {
-                event.preventDefault()
-                onNavigate('/analyzer')
-              }}
-            >
-              Analyzer
-            </a>
-            <a
-              href="/compare"
-              onClick={(event) => {
-                event.preventDefault()
-                onNavigate('/compare')
-              }}
-            >
-              Compare
-            </a>
-            <a
-              href="/bug-assistant"
-              onClick={(event) => {
-                event.preventDefault()
-                onNavigate('/bug-assistant')
-              }}
-            >
-              Bug Assistant
-            </a>
-            <a
-              href="https://github.com/Sinthuha-n/Ai-bug-assistant"
-              target="_blank"
-              rel="noreferrer"
-            >
-              GitHub Repo ↗
-            </a>
+          <nav className="footer-links" aria-label="Footer navigation">
+            <a href="/" onClick={(e) => { e.preventDefault(); onNavigate('/') }}>Home</a>
+            <a href="/analyzer" onClick={(e) => { e.preventDefault(); onNavigate('/analyzer') }}>Analyzer</a>
+            <a href="/security" onClick={(e) => { e.preventDefault(); onNavigate('/security') }}>Security</a>
+            <a href="/compare" onClick={(e) => { e.preventDefault(); onNavigate('/compare') }}>Compare</a>
+            <a href="/bug-assistant" onClick={(e) => { e.preventDefault(); onNavigate('/bug-assistant') }}>Bug Assistant</a>
+            <a href="/reports" onClick={(e) => { e.preventDefault(); onNavigate('/reports') }}>Reports</a>
+            <a href="https://github.com/Sinthuha-n/Ai-bug-assistant" target="_blank" rel="noreferrer">GitHub Repo</a>
           </nav>
         </div>
       </footer>

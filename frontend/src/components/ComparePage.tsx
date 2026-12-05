@@ -294,8 +294,51 @@ export function ComparePage({
             />
           ) : (
           successfulSlots.length > 0 && (
-            <section className="card" aria-label="Category comparison">
-              <h2 className="section-heading">Side-by-Side Comparison</h2>
+            <>
+              <section className="card" aria-label="Score comparison chart">
+                <div className="draft-header">
+                  <div>
+                    <h2 className="section-heading">Overall Complexity Chart</h2>
+                    <p className="subtitle">
+                      Visual comparison of measured overall complexity scores across loaded snapshots.
+                    </p>
+                  </div>
+                </div>
+                <div className="chart-bars">
+                  {successfulSlots.map((slot) => {
+                    const isBaseline = baselineSlot?.id === slot.id
+                    const score = slot.data.complexity?.overallScore ?? null
+                    const diff =
+                      baselineSlot && !isBaseline
+                        ? compareOverallScores(slot.data.complexity ?? null, baselineSlot.data.complexity)
+                        : null
+                    return (
+                      <div key={slot.id} className="compare-chart-row">
+                        <div className="compare-chart-label">
+                          <span className="mono">{slot.data.repository}</span>
+                          <span className="hint mono">@{slot.data.shortSha}</span>
+                          {isBaseline && <span className="badge badge-violet">Baseline</span>}
+                        </div>
+                        <div className="chart-track">
+                          <div
+                            className={`chart-fill ${isBaseline ? 'chart-fill-violet' : 'chart-fill-blue'}`}
+                            style={{ width: score === null ? '0%' : `${Math.max(4, Math.min(100, score))}%` }}
+                          />
+                        </div>
+                        <div className="compare-chart-score mono">
+                          {score === null ? 'N/A' : `${score}/100`}
+                          {diff && diff.comparable && diff.deltaText && (
+                            <span className="hint"> ({diff.deltaText})</span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+
+              <section className="card" aria-label="Category comparison">
+                <h2 className="section-heading">Side-by-Side Comparison</h2>
               <div className="table-scroll">
                 <table className="compare-table">
                   <thead>
@@ -464,6 +507,7 @@ export function ComparePage({
                 </table>
               </div>
             </section>
+            </>
           )
           )}
         </>
