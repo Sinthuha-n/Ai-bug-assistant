@@ -7,6 +7,7 @@ import com.planora.bugassistant.config.GitHubProperties;
 import com.planora.bugassistant.dto.CodeAnalysisResult;
 import com.planora.bugassistant.dto.ComplexityScoreResult;
 import com.planora.bugassistant.dto.DependencyAnalysisResult;
+import com.planora.bugassistant.dto.FileSecurityReportResult;
 import com.planora.bugassistant.dto.RepositoryFileEntry;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
 import com.planora.bugassistant.dto.RepositoryMetric;
@@ -71,6 +72,7 @@ public class GitHubRepositoryInspectService {
     private final VulnerabilityScannerService vulnerabilityScannerService;
     private final SecurityCodeScanner securityCodeScanner;
     private final SecurityDashboardService securityDashboardService;
+    private final FileSecurityReportService fileSecurityReportService;
 
     public GitHubRepositoryInspectService(
             RestClient githubRestClient,
@@ -82,7 +84,8 @@ public class GitHubRepositoryInspectService {
             DependencyAnalyzer dependencyAnalyzer,
             VulnerabilityScannerService vulnerabilityScannerService,
             SecurityCodeScanner securityCodeScanner,
-            SecurityDashboardService securityDashboardService
+            SecurityDashboardService securityDashboardService,
+            FileSecurityReportService fileSecurityReportService
     ) {
         this.githubRestClient = githubRestClient;
         this.properties = properties;
@@ -94,6 +97,7 @@ public class GitHubRepositoryInspectService {
         this.vulnerabilityScannerService = vulnerabilityScannerService;
         this.securityCodeScanner = securityCodeScanner;
         this.securityDashboardService = securityDashboardService;
+        this.fileSecurityReportService = fileSecurityReportService;
     }
 
     public RepositoryInspectResponse inspectRepository(String repositoryUrl) {
@@ -214,6 +218,12 @@ public class GitHubRepositoryInspectService {
                 vulnerabilities,
                 securityScan
         );
+        FileSecurityReportResult fileSecurityReport = fileSecurityReportService.buildReport(
+                canonicalName,
+                commitSha,
+                vulnerabilities,
+                securityScan
+        );
 
         String shortSha = commitSha.length() >= 7 ? commitSha.substring(0, 7) : commitSha;
         return new RepositoryInspectResponse(
@@ -231,7 +241,8 @@ public class GitHubRepositoryInspectService {
                 dependencies,
                 vulnerabilities,
                 securityScan,
-                securityDashboard
+                securityDashboard,
+                fileSecurityReport
         );
     }
 

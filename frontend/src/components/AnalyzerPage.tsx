@@ -3,6 +3,7 @@ import {
   SAMPLE_ANALYSIS,
   SAMPLE_CODE_ANALYSIS,
   SAMPLE_DEPENDENCIES,
+  SAMPLE_FILE_SECURITY_REPORT,
   SAMPLE_SECURITY_DASHBOARD,
   SAMPLE_SECURITY_SCAN,
   SAMPLE_VULNERABILITIES,
@@ -467,6 +468,7 @@ export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, o
         {inspectedRepo.securityDashboard && (
           <SecurityDashboardSection
             dashboard={inspectedRepo.securityDashboard}
+            fileReport={inspectedRepo.fileSecurityReport}
             label={`Commit ${inspectedRepo.shortSha}`}
           />
         )}
@@ -653,6 +655,7 @@ export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, o
 
       <SecurityDashboardSection
         dashboard={SAMPLE_SECURITY_DASHBOARD}
+        fileReport={SAMPLE_FILE_SECURITY_REPORT}
         label="Sample security dashboard"
       />
 

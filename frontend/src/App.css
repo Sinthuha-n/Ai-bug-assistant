@@ -1818,8 +1818,115 @@ pre,
   gap: 0.25rem;
 }
 
+/* Affected Files tab */
+.dashboard-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  border-bottom: 1px solid #e5e7eb;
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+}
+
+.dashboard-tab {
+  padding: 0.4rem 0.85rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #4b5563;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.dashboard-tab:hover {
+  color: #5b21b6;
+  border-color: #ddd6fe;
+}
+
+.dashboard-tab-active {
+  color: #5b21b6;
+  background-color: #f5f3ff;
+  border-color: #c4b5fd;
+}
+
+.affected-files-split {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) 1.5fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.file-tree-list {
+  list-style: none;
+  margin: 0;
+  padding-left: 0.75rem;
+}
+
+.file-tree-list[role='tree'] {
+  padding-left: 0;
+}
+
+.file-tree-item {
+  margin: 0.2rem 0;
+}
+
+.file-tree-folder-btn,
+.file-tree-file-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  font: inherit;
+  font-size: 0.825rem;
+  color: #1f2937;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.file-tree-folder-btn:hover,
+.file-tree-file-btn:hover {
+  background-color: #f9fafb;
+}
+
+.file-tree-file-selected {
+  background-color: #f5f3ff;
+  border-color: #c4b5fd;
+  color: #4c1d95;
+  font-weight: 600;
+}
+
+.file-tree-caret {
+  color: #6b7280;
+  flex-shrink: 0;
+}
+
+.file-tree-name {
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.file-tree-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.affected-file-heading {
+  min-width: 0;
+}
+
 @media (max-width: 768px) {
-  .security-dashboard-split {
+  .security-dashboard-split,
+  .affected-files-split {
     grid-template-columns: 1fr;
   }
 }
