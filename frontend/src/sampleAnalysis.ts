@@ -1,6 +1,7 @@
 import type {
   CodeAnalysisResult,
   DependencyAnalysisResult,
+  ExplainSecurityFindingResponse,
   FileSecurityReportResult,
   SecurityDashboardResult,
   SecurityScanResult,
@@ -701,4 +702,148 @@ export const SAMPLE_FILE_SECURITY_REPORT: FileSecurityReportResult = {
       ],
     },
   ],
+}
+
+export const SAMPLE_SECURITY_EXPLANATIONS: Record<string, ExplainSecurityFindingResponse> = {
+  'GHSA-jf85-cpcp-j695': {
+    findingId: 'GHSA-jf85-cpcp-j695',
+    findingType: 'DEPENDENCY',
+    category: 'Dependency Vulnerability',
+    severity: 'HIGH',
+    confidence: 'CONFIRMED',
+    filePath: 'frontend/package-lock.json',
+    startLine: null,
+    endLine: null,
+    packageName: 'lodash',
+    affectedVersion: '4.17.20',
+    verifiedFixedVersions: ['4.17.21'],
+    advisoryAliases: ['CVE-2021-23337'],
+    advisoryReferences: ['https://github.com/advisories/GHSA-jf85-cpcp-j695'],
+    sanitizedEvidence: 'lodash@4.17.20 (CVE-2021-23337)',
+    simpleExplanation:
+      'Sample explanation: lodash 4.17.20 has a command injection vulnerability in its template() helper when untrusted options are evaluated.',
+    securityImpact:
+      'If attacker-controlled input reaches lodash.template() options, arbitrary JavaScript or OS commands could be executed.',
+    detectionReason:
+      'Detected resolved package lodash@4.17.20 in frontend/package-lock.json matching OSV advisory GHSA-jf85-cpcp-j695.',
+    remediationSteps: [
+      'Update lodash to verified fixed version 4.17.21 or newer.',
+      'Regenerate frontend/package-lock.json and verify no transitive older copy remains.',
+    ],
+    suggestedCorrection: 'npm install lodash@4.17.21',
+    verificationChecklist: [
+      'Confirm frontend/package-lock.json resolves lodash to 4.17.21.',
+      'Run npm test and npm run build to ensure no regressions.',
+    ],
+    limitationsAndQuestions: [
+      'Sample prewritten explanation for offline demo mode.',
+      'Static lockfile analysis does not confirm whether lodash.template() is called at runtime.',
+    ],
+    aiGenerated: false,
+    cached: false,
+  },
+  'GHSA-93q8-gq69-wqmw': {
+    findingId: 'GHSA-93q8-gq69-wqmw',
+    findingType: 'DEPENDENCY',
+    category: 'Dependency Vulnerability',
+    severity: 'MEDIUM',
+    confidence: 'CONFIRMED',
+    filePath: 'frontend/package-lock.json',
+    startLine: null,
+    endLine: null,
+    packageName: 'path-to-regexp',
+    affectedVersion: '0.1.7',
+    verifiedFixedVersions: ['0.1.10', '8.0.0'],
+    advisoryAliases: ['CVE-2024-45296'],
+    advisoryReferences: ['https://github.com/advisories/GHSA-93q8-gq69-wqmw'],
+    sanitizedEvidence: 'path-to-regexp@0.1.7 (CVE-2024-45296)',
+    simpleExplanation:
+      'Sample explanation: path-to-regexp 0.1.7 can generate inefficient regular expressions that cause excessive backtracking.',
+    securityImpact:
+      'Crafted URLs may cause high CPU usage or Denial of Service (ReDoS) in routing middleware.',
+    detectionReason:
+      'Detected resolved package path-to-regexp@0.1.7 in frontend/package-lock.json matching OSV advisory GHSA-93q8-gq69-wqmw.',
+    remediationSteps: [
+      'Upgrade path-to-regexp to verified fixed version 0.1.10 (or 8.0.0 if compatible).',
+    ],
+    suggestedCorrection: 'npm install path-to-regexp@0.1.10',
+    verificationChecklist: [
+      'Verify updated version in frontend/package-lock.json.',
+      'Run route matching tests.',
+    ],
+    limitationsAndQuestions: ['Sample prewritten explanation for offline demo mode.'],
+    aiGenerated: false,
+    cached: false,
+  },
+  'SEC-SQLI-001': {
+    findingId: 'SEC-SQLI-001',
+    findingType: 'SOURCE_CODE',
+    category: 'SQL Injection',
+    severity: 'HIGH',
+    confidence: 'MEDIUM',
+    filePath: 'backend/src/main/java/com/planora/bugassistant/repository/SampleLegacyDao.java',
+    startLine: 28,
+    endLine: 28,
+    packageName: null,
+    affectedVersion: null,
+    verifiedFixedVersions: [],
+    advisoryAliases: [],
+    advisoryReferences: [],
+    sanitizedEvidence: 'return "SELECT * FROM issues WHERE project_id = " + projectId;',
+    simpleExplanation:
+      'Sample explanation: A SQL query string is built using "+" string concatenation with a variable.',
+    securityImpact:
+      'If projectId comes from untrusted user input, attackers could alter the SQL query to read or modify unauthorized records.',
+    detectionReason:
+      'Static rule SEC-SQLI-001 matched a SQL SELECT statement concatenated with "+" at line 28.',
+    remediationSteps: [
+      'Replace string concatenation with parameterized SQL using JdbcTemplate bind parameters.',
+      'Validate projectId format at the controller/service boundary.',
+    ],
+    suggestedCorrection:
+      'return jdbcTemplate.queryForList("SELECT * FROM issues WHERE project_id = ?", projectId);',
+    verificationChecklist: [
+      'Confirm all dynamic values are passed as bind parameters.',
+      'Add a unit or integration test with special SQL characters in projectId.',
+    ],
+    limitationsAndQuestions: [
+      'Sample prewritten explanation for offline demo mode.',
+      'Heuristic pattern match; verify whether projectId is already sanitized upstream.',
+    ],
+    aiGenerated: false,
+    cached: false,
+  },
+  'SEC-XSS-001': {
+    findingId: 'SEC-XSS-001',
+    findingType: 'SOURCE_CODE',
+    category: 'Unsafe HTML Rendering',
+    severity: 'MEDIUM',
+    confidence: 'MEDIUM',
+    filePath: 'frontend/src/components/SamplePreview.tsx',
+    startLine: 14,
+    endLine: 14,
+    packageName: null,
+    affectedVersion: null,
+    verifiedFixedVersions: [],
+    advisoryAliases: [],
+    advisoryReferences: [],
+    sanitizedEvidence: 'previewEl.innerHTML = renderedMarkdown;',
+    simpleExplanation:
+      'Sample explanation: Raw HTML is assigned directly to innerHTML, bypassing React automatic escaping.',
+    securityImpact:
+      'If renderedMarkdown contains unsanitized script or event-handler attributes, it can execute arbitrary JavaScript in the user browser (XSS).',
+    detectionReason:
+      'Static rule SEC-XSS-001 matched ".innerHTML =" at line 14.',
+    remediationSteps: [
+      'Render content using React JSX text nodes instead of innerHTML.',
+      'If HTML rendering is required, sanitize with DOMPurify first.',
+    ],
+    suggestedCorrection: 'return <div className="preview">{renderedMarkdown}</div>;',
+    verificationChecklist: [
+      'Test rendering a string containing <script>alert(1)</script> and confirm it displays as plain text.',
+    ],
+    limitationsAndQuestions: ['Sample prewritten explanation for offline demo mode.'],
+    aiGenerated: false,
+    cached: false,
+  },
 }

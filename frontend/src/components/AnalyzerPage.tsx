@@ -9,6 +9,7 @@ import {
   SAMPLE_VULNERABILITIES,
 } from '../sampleAnalysis'
 import type { CodeAnalysisResult, MetricStatus, RepositoryInspectResponse } from '../types'
+import type { ExplainHandler } from '../useFindingExplanation'
 import { DependenciesSection } from './DependenciesSection'
 import { SecurityDashboardSection } from './SecurityDashboardSection'
 import { SourceSecuritySection } from './SourceSecuritySection'
@@ -19,6 +20,7 @@ interface AnalyzerPageProps {
   isLoading?: boolean
   onShowSample?: () => void
   onAddToCompare?: () => void
+  onExplainFinding?: ExplainHandler
 }
 
 function formatMetricStatus(status: MetricStatus): string {
@@ -168,7 +170,13 @@ function formatBytes(size: number | null): string {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, onAddToCompare }: AnalyzerPageProps) {
+export function AnalyzerPage({
+  inspectedRepo,
+  isLoading = false,
+  onShowSample,
+  onAddToCompare,
+  onExplainFinding,
+}: AnalyzerPageProps) {
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     SAMPLE_ANALYSIS.categories[0].id,
   )
@@ -469,7 +477,9 @@ export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, o
           <SecurityDashboardSection
             dashboard={inspectedRepo.securityDashboard}
             fileReport={inspectedRepo.fileSecurityReport}
+            repository={inspectedRepo.repository}
             label={`Commit ${inspectedRepo.shortSha}`}
+            onExplainFinding={onExplainFinding}
           />
         )}
 
@@ -483,7 +493,9 @@ export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, o
         {inspectedRepo.vulnerabilities && (
           <VulnerabilitiesSection
             analysis={inspectedRepo.vulnerabilities}
+            repository={inspectedRepo.repository}
             label={`Commit ${inspectedRepo.shortSha}`}
+            onExplainFinding={onExplainFinding}
           />
         )}
 
@@ -492,6 +504,7 @@ export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, o
             scan={inspectedRepo.securityScan}
             label={`Commit ${inspectedRepo.shortSha}`}
             repository={inspectedRepo.repository}
+            onExplainFinding={onExplainFinding}
           />
         )}
 
@@ -656,7 +669,9 @@ export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, o
       <SecurityDashboardSection
         dashboard={SAMPLE_SECURITY_DASHBOARD}
         fileReport={SAMPLE_FILE_SECURITY_REPORT}
+        repository={SAMPLE_ANALYSIS.repository}
         label="Sample security dashboard"
+        onExplainFinding={onExplainFinding}
       />
 
       <DependenciesSection
@@ -666,12 +681,16 @@ export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, o
 
       <VulnerabilitiesSection
         analysis={SAMPLE_VULNERABILITIES}
+        repository={SAMPLE_ANALYSIS.repository}
         label="Sample vulnerabilities"
+        onExplainFinding={onExplainFinding}
       />
 
       <SourceSecuritySection
         scan={SAMPLE_SECURITY_SCAN}
+        repository={SAMPLE_ANALYSIS.repository}
         label="Sample security scan"
+        onExplainFinding={onExplainFinding}
       />
     </div>
   )

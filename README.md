@@ -204,6 +204,15 @@ Groups confirmed dependency advisories and heuristic source-code findings by rep
 - **Interactive File Tree:** Displays affected folders and files with highest-severity indicators and finding counts, plus search, severity/category/type filters, and sorting by highest severity or finding count.
 - **Finding Details & GitHub Links:** Distinguishes dependency manifest references (`DEPENDENCY`) from exact-line source findings (`SOURCE_CODE`), preserves sanitized evidence, fixed versions, advisory links, and remediation guidance, and generates **View on GitHub** links pinned to the analyzed `commitSha`.
 
+### AI Vulnerability Explanation & Fix Recommendations
+
+- **Endpoint:** `POST /api/repositories/security/explain` retrieves the selected finding from the user's authorized repository analysis (`repository` + `commitSha`) and calls OpenAI Chat Completions with a strict JSON schema.
+- **Structured Guidance:** Returns a simple explanation, security impact, detection reason, prioritized remediation steps, suggested code/config correction, verification checklist, and limitations/unresolved questions.
+- **Safety & Limitations:**
+  - Credentials, tokens, and secrets are masked before entering AI requests or logs, and repository contents are treated as untrusted data inside `<security_finding>` tags.
+  - Original scanner severity and verified OSV `fixedVersions` are preserved; unverified dependency versions referenced by the model are flagged in `limitationsAndQuestions`.
+  - Enforces hosted OIDC authentication and per-user daily AI request quotas, caches repeated requests per finding and commit, and provides prewritten sample explanations in offline demo mode.
+
 ### Importing Issues
 
 Send a JSON payload with `projectId`, `issueId`, `title`, `description`, and optional `url`. Repeated imports update existing rows instead of creating duplicates:

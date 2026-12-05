@@ -1,12 +1,17 @@
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { readAuthSessionFromCallbackOrStorage } from './auth'
 import { AnalyzerPage } from './components/AnalyzerPage'
 import { BugAssistantPage, type BugAssistantProps } from './components/BugAssistantPage'
 import { ComparePage, type CompareSlot } from './components/ComparePage'
 import { HomePage } from './components/HomePage'
 import { normalizeRoute, type ToolkitRoute } from './router'
+import { SAMPLE_SECURITY_EXPLANATIONS } from './sampleAnalysis'
 import { SAMPLE_COMPARISON_SNAPSHOTS } from './sampleComparison'
-import type { RepositoryInspectResponse } from './types'
+import type {
+  ExplainSecurityFindingRequest,
+  ExplainSecurityFindingResponse,
+  RepositoryInspectResponse,
+} from './types'
 
 const NAV_ITEMS: Array<{ route: ToolkitRoute; label: string }> = [
   { route: '/', label: 'Home' },
@@ -34,6 +39,7 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
   const [inspectedRepo, setInspectedRepo] = useState<RepositoryInspectResponse | null>(null)
   const [compareSlots, setCompareSlots] = useState<CompareSlot[]>([])
   const [baselineId, setBaselineId] = useState<string | null>(null)
+  const explanationCacheRef = useRef<Record<string, ExplainSecurityFindingResponse>>({})
 
   useEffect(() => {
     const handlePopState = () => {
@@ -104,6 +110,97 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
     }
 
     return (await response.json()) as RepositoryInspectResponse
+  }
+
+  async function handleExplainSecurityFinding(
+    request: ExplainSecurityFindingRequest,
+  ): Promise<ExplainSecurityFindingResponse> {
+    if (isDemoMode || request.commitSha === 'sample') {
+      const sample = SAMPLE_SECURITY_EXPLANATIONS[request.findingId]
+      if (sample) {
+        return sample
+      }
+      return {
+        findingId: request.findingId,
+        findingType: request.findingType,
+        category: request.findingType === 'DEPENDENCY' ? 'Dependency Vulnerability' : 'Static Security Finding',
+        severity: 'MEDIUM',
+        confidence: 'MEDIUM',
+        filePath: request.filePath ?? null,
+        startLine: request.startLine ?? null,
+        endLine: request.startLine ?? null,
+        packageName: request.packageName ?? null,
+        affectedVersion: null,
+        verifiedFixedVersions: [],
+        advisoryAliases: [],
+        advisoryReferences: [],
+        sanitizedEvidence: '',
+        simpleExplanation: `Sample offline explanation for ${request.findingId}.`,
+        securityImpact: 'Review this finding against your runtime usage and input validation.',
+        detectionReason: `Detected ${request.findingId} in sample repository data.`,
+        remediationSteps: ['Review the affected file or dependency manifest and apply the recommended fix.'],
+        suggestedCorrection: '',
+        verificationChecklist: ['Re-run tests after applying the fix.'],
+        limitationsAndQuestions: ['Sample offline explanation.'],
+        aiGenerated: false,
+        cached: false,
+      }
+    }
+
+    const cacheKey = [
+      request.repository,
+      request.commitSha,
+      request.findingType,
+      request.findingId,
+      request.filePath ?? '',
+      request.startLine ?? 0,
+      request.packageName ?? '',
+    ].join(':')
+
+    const existing = explanationCacheRef.current[cacheKey]
+    if (existing) {
+      return { ...existing, cached: true }
+    }
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    }
+    const session =
+      bugAssistantProps.initialAuthSession !== undefined
+        ? bugAssistantProps.initialAuthSession
+        : isHostedMode
+          ? readAuthSessionFromCallbackOrStorage()
+          : null
+    if (session?.token) {
+      headers.Authorization = `Bearer ${session.token}`
+    }
+
+    const endpoint = apiBaseUrl
+      ? `${apiBaseUrl.replace(/\/$/, '')}/api/repositories/security/explain`
+      : '/api/repositories/security/explain'
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(request),
+    })
+
+    if (!response.ok) {
+      let message = `Request failed with status ${response.status}.`
+      try {
+        const errorBody = await response.json()
+        if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
+          message = errorBody.message
+        }
+      } catch {
+        // Ignore non-JSON error responses.
+      }
+      throw new Error(message)
+    }
+
+    const data = (await response.json()) as ExplainSecurityFindingResponse
+    explanationCacheRef.current[cacheKey] = data
+    return data
   }
 
   async function handleAnalyzeRepository() {
@@ -312,6 +409,7 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
             isLoading={isInspecting}
             onShowSample={() => setInspectedRepo(null)}
             onAddToCompare={inspectedRepo ? handleUseAnalyzerSnapshot : undefined}
+            onExplainFinding={handleExplainSecurityFinding}
           />
         )}
         {route === '/compare' && (
