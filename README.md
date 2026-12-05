@@ -154,6 +154,17 @@ Inspects repository dependency manifests at the pinned `commitSha` without execu
   - **Maven (`pom.xml`):** Parses XML `<dependencies>` (`groupId:artifactId`), resolves `${property}` placeholders from `<properties>` and `<dependencyManagement>`, and maps `<scope>test</scope>` to `Dev` (all others to `Runtime`).
 - **Multi-Module & Deduplication:** Supports multi-module repositories, deduplicates resolved packages while preserving all source file evidence, and reports unresolved versions, malformed manifests, partial snapshots, and unsupported formats (e.g., `yarn.lock`, `pnpm-lock.yaml`, `build.gradle`, `requirements.txt`, `go.mod`, `Cargo.toml`).
 
+### Dependency Vulnerability Detection (OSV)
+
+Queries the public [OSV](https://osv.dev) batch API (`/v1/querybatch` and `/v1/vulns/{id}`) for detected **npm** and **Maven** dependencies with exact resolved versions:
+
+- **Supported Ecosystems:** `npm` (using resolved versions from `package-lock.json`) and `Maven` (using concrete resolved `<version>` values or resolved `<properties>`/`<dependencyManagement>` versions from `pom.xml`).
+- **Extracted Details:** OSV advisory ID, CVE aliases, severity (`Critical`, `High`, `Medium`, `Low`, `Unknown`), CVSS score when provided, summary/description, fixed versions, advisory reference URLs, and affected manifest/lockfile paths. Repeated advisories across multiple packages are deduplicated while preserving all affected packages and file locations.
+- **Scan Limitations:**
+  - Dependencies with unresolved versions (such as `package.json` ranges without `package-lock.json`, or Maven dependencies whose versions are inherited from a parent POM/BOM outside the file) are marked **not scanned** rather than guessed.
+  - Unsupported ecosystems and lockfiles (e.g., `yarn.lock`, `pnpm-lock.yaml`, `build.gradle`, `requirements.txt`, `go.mod`) are not scanned.
+  - OSV timeouts, rate limits (`429`), or partial responses mark the scan `PARTIAL` or `UNAVAILABLE` and distinguish scanned clean packages from unscanned packages.
+
 ### Importing Issues
 
 Send a JSON payload with `projectId`, `issueId`, `title`, `description`, and optional `url`. Repeated imports update existing rows instead of creating duplicates:

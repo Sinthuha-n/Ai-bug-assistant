@@ -1105,4 +1105,123 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     expect(depsSection.textContent).toContain('eslint')
     expect(depsSection.textContent).toContain('Unresolved')
   })
+
+  it('displays sample vulnerabilities with severity counts, search, filters, and expandable details in demo mode', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    window.history.replaceState(null, '', '/analyzer')
+    render(<App isDemoMode={true} />)
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const vulnSection = screen.getByLabelText('Vulnerabilities')
+    expect(vulnSection.textContent).toContain('Sample vulnerabilities')
+    expect(vulnSection.textContent).toContain('GHSA-jf85-cpcp-j695')
+    expect(vulnSection.textContent).toContain('CVE-2021-23337')
+    expect(vulnSection.textContent).toContain('GHSA-93q8-gq69-wqmw')
+    expect(vulnSection.textContent).toContain('Not scanned (1):')
+
+    // Expand details for the first finding
+    const detailButtons = within(vulnSection).getAllByRole('button', { name: 'Details' })
+    fireEvent.click(detailButtons[0])
+    expect(vulnSection.textContent).toContain('Fixed versions:')
+    expect(vulnSection.textContent).toContain('4.17.21')
+    expect(vulnSection.textContent).toContain('https://github.com/advisories/GHSA-jf85-cpcp-j695')
+
+    // Filter by severity
+    fireEvent.change(within(vulnSection).getByLabelText('Filter by severity'), {
+      target: { value: 'MEDIUM' },
+    })
+    expect(vulnSection.textContent).toContain('GHSA-93q8-gq69-wqmw')
+    expect(vulnSection.textContent).not.toContain('GHSA-jf85-cpcp-j695')
+
+    // Search by advisory or package
+    fireEvent.change(within(vulnSection).getByLabelText('Filter by severity'), {
+      target: { value: 'ALL' },
+    })
+    fireEvent.change(within(vulnSection).getByLabelText('Search vulnerabilities'), {
+      target: { value: 'lodash' },
+    })
+    expect(vulnSection.textContent).toContain('lodash')
+    expect(vulnSection.textContent).not.toContain('path-to-regexp')
+  })
+
+  it('displays clean and unavailable vulnerability states from live inspect responses', async () => {
+    const cleanPayload = {
+      repository: 'octocat/clean-repo',
+      defaultBranch: 'main',
+      commitSha: 'aaaaaaa12345678',
+      shortSha: 'aaaaaaa',
+      totalFilesReturned: 1,
+      truncated: false,
+      truncationNotice: null,
+      files: [{ path: 'package-lock.json', size: 100 }],
+      metrics: [],
+      vulnerabilities: {
+        status: 'MEASURED',
+        note: 'Scanned 2 of 2 package(s): 0 vulnerable (0 unique advisories), 2 with no known findings.',
+        scannedAt: '2026-12-05T12:00:00Z',
+        commitSha: 'aaaaaaa12345678',
+        totalDependencies: 2,
+        scannedPackagesCount: 2,
+        cleanPackagesCount: 2,
+        vulnerablePackagesCount: 0,
+        notScannedCount: 0,
+        scanCoveragePercent: 100,
+        totalFindings: 0,
+        severityCounts: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, UNKNOWN: 0 },
+        notScannedPackages: [],
+        findings: [],
+      },
+    }
+
+    const unavailablePayload = {
+      ...cleanPayload,
+      repository: 'octocat/osv-down',
+      vulnerabilities: {
+        ...cleanPayload.vulnerabilities,
+        status: 'UNAVAILABLE',
+        note: 'Vulnerability scan unavailable: OSV API rate limit exceeded.',
+        scannedPackagesCount: 0,
+        cleanPackagesCount: 0,
+        notScannedCount: 2,
+        scanCoveragePercent: 0,
+        notScannedPackages: ['react (scan failed)', 'vite (scan failed)'],
+      },
+    }
+
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(cleanPayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(unavailablePayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+
+    render(<App initialRoute="/" />)
+
+    fireEvent.change(screen.getByLabelText('GitHub repository URL'), {
+      target: { value: 'https://github.com/octocat/clean-repo' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    const vulnSection = await screen.findByLabelText('Vulnerabilities')
+    expect(vulnSection.textContent).toContain('No known vulnerabilities found across 2 scanned package(s).')
+
+    // Analyze second repo where OSV is unavailable
+    window.history.pushState(null, '', '/')
+    fireEvent.popState(window)
+    fireEvent.change(await screen.findByLabelText('GitHub repository URL'), {
+      target: { value: 'https://github.com/octocat/osv-down' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    const unavailableSection = await screen.findByLabelText('Vulnerabilities')
+    expect(unavailableSection.textContent).toContain('Vulnerability scan unavailable')
+    expect(unavailableSection.textContent).toContain('OSV API rate limit exceeded.')
+  })
 })

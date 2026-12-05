@@ -309,6 +309,7 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
         {route === '/analyzer' && (
           <AnalyzerPage
             inspectedRepo={inspectedRepo}
+            isLoading={isInspecting}
             onShowSample={() => setInspectedRepo(null)}
             onAddToCompare={inspectedRepo ? handleUseAnalyzerSnapshot : undefined}
           />
