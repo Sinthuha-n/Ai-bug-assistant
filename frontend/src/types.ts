@@ -350,6 +350,69 @@ export interface SecurityFixTicketResponse {
   aiGenerated: boolean;
 }
 
+export interface SecurityComparisonFinding {
+  id: string;
+  findingType: string;
+  category: string;
+  severity: string;
+  confidence: string;
+  status: string;
+  attribution: string;
+  title: string;
+  packageName: string | null;
+  previousVersion: string | null;
+  currentVersion: string | null;
+  fixedVersions: string[];
+  advisoryAliases: string[];
+  advisoryReferences: string[];
+  baselineFiles: string[];
+  targetFiles: string[];
+  baselineLine: number | null;
+  targetLine: number | null;
+  sanitizedEvidence: string;
+}
+
+export interface SecurityRiskTrendPoint {
+  repository: string;
+  commitSha: string;
+  shortSha: string;
+  scannedAt: string;
+  dependencyRiskScore: number | null;
+  riskLevel: string;
+  vulnerableDependencyPercent: number | null;
+  provisional: boolean;
+  totalFindings: number;
+}
+
+export interface SecurityCompareResponse {
+  sameRepository: boolean;
+  comparisonMode: string;
+  baselineRepository: string;
+  baselineCommitSha: string;
+  baselineScannedAt: string | null;
+  targetRepository: string;
+  targetCommitSha: string;
+  targetScannedAt: string | null;
+  scoresComparable: boolean;
+  scoreComparisonNote: string;
+  baselineRiskScore: number | null;
+  targetRiskScore: number | null;
+  riskScoreDelta: number | null;
+  baselineVulnerablePercent: number | null;
+  targetVulnerablePercent: number | null;
+  vulnerablePercentDelta: number | null;
+  baselineDependencyCoverage: number;
+  targetDependencyCoverage: number;
+  baselineSourceCoverage: number;
+  targetSourceCoverage: number;
+  baselineSeverityCounts: Record<string, number>;
+  targetSeverityCounts: Record<string, number>;
+  severityDeltas: Record<string, number>;
+  findingStatusCounts: Record<string, number>;
+  findings: SecurityComparisonFinding[];
+  trend: SecurityRiskTrendPoint[];
+}
+
 export interface RepositoryInspectResponse {
   repository: string;
   defaultBranch: string;

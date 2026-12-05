@@ -14,14 +14,17 @@ import com.planora.bugassistant.dto.ExplainSecurityFindingResponse;
 import com.planora.bugassistant.dto.RepositoryFileEntry;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
 import com.planora.bugassistant.dto.RepositoryMetric;
+import com.planora.bugassistant.dto.SecurityCompareResponse;
 import com.planora.bugassistant.dto.SecurityFixTicketResponse;
 import com.planora.bugassistant.service.GitHubRepositoryInspectService;
 import com.planora.bugassistant.service.OpenAiSecurityExplanationService;
 import com.planora.bugassistant.service.QuotaService;
 import com.planora.bugassistant.service.RepositoryAnalysisStore;
 import com.planora.bugassistant.service.RepositoryAnalysisStore.VerifiedFindingContext;
+import com.planora.bugassistant.service.SecurityComparisonService;
 import com.planora.bugassistant.service.SecurityTicketService;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
@@ -54,6 +57,9 @@ class RepositoryControllerTest {
     private SecurityTicketService securityTicketService;
 
     @MockitoBean
+    private SecurityComparisonService securityComparisonService;
+
+    @MockitoBean
     private QuotaService quotaService;
 
     private RepositoryInspectResponse minimalSnapshot(String repo) {
@@ -79,7 +85,7 @@ class RepositoryControllerTest {
 
     @Test
     void inspectRepository_returnsSnapshot() throws Exception {
-        when(inspectService.inspectRepository("https://github.com/octocat/Hello-World"))
+        when(inspectService.inspectRepository("https://github.com/octocat/Hello-World", null))
                 .thenReturn(minimalSnapshot("octocat/Hello-World"));
 
         mockMvc.perform(post("/api/repositories/inspect")
@@ -93,7 +99,7 @@ class RepositoryControllerTest {
 
     @Test
     void inspectRepository_allowsLocalViteOriginInLocalMode() throws Exception {
-        when(inspectService.inspectRepository("https://github.com/Sinthuha-n/Ai-bug-assistant"))
+        when(inspectService.inspectRepository("https://github.com/Sinthuha-n/Ai-bug-assistant", null))
                 .thenReturn(minimalSnapshot("Sinthuha-n/Ai-bug-assistant"));
 
         mockMvc.perform(post("/api/repositories/inspect")
@@ -224,5 +230,38 @@ class RepositoryControllerTest {
                 .andExpect(jsonPath("$.findingId").value("GHSA-jf85-cpcp-j695"))
                 .andExpect(jsonPath("$.originalSeverity").value("HIGH"))
                 .andExpect(jsonPath("$.title").value("Upgrade lodash to 4.17.21 to fix GHSA-jf85-cpcp-j695"));
+    }
+
+    @Test
+    void compareSecuritySnapshots_returnsComparisonFromAuthorizedAnalyses() throws Exception {
+        RepositoryInspectResponse base = minimalSnapshot("octocat/Hello-World");
+        RepositoryInspectResponse target = minimalSnapshot("octocat/Hello-World");
+        when(analysisStore.find("local", "octocat/Hello-World", "aaa1111")).thenReturn(Optional.of(base));
+        when(analysisStore.find("local", "octocat/Hello-World", "bbb2222")).thenReturn(Optional.of(target));
+        when(securityComparisonService.compare(eq(base), eq(target), any())).thenReturn(new SecurityCompareResponse(
+                true, "SAME_REPOSITORY",
+                "octocat/Hello-World", "aaa1111", "2026-12-01T00:00:00Z",
+                "octocat/Hello-World", "bbb2222", "2026-12-05T00:00:00Z",
+                true, "Comparable snapshots.",
+                40, 15, -25,
+                50.0, 25.0, -25.0,
+                100, 100, 100, 100,
+                Map.of(), Map.of(), Map.of(), Map.of("RESOLVED", 1),
+                List.of(), List.of()
+        ));
+
+        mockMvc.perform(post("/api/repositories/security/compare")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "baselineRepository": "octocat/Hello-World",
+                                  "baselineCommitSha": "aaa1111",
+                                  "targetRepository": "octocat/Hello-World",
+                                  "targetCommitSha": "bbb2222"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sameRepository").value(true))
+                .andExpect(jsonPath("$.riskScoreDelta").value(-25));
     }
 }

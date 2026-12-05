@@ -6,7 +6,7 @@ import { ComparePage, type CompareSlot } from './components/ComparePage'
 import { HomePage } from './components/HomePage'
 import { normalizeRoute, type ToolkitRoute } from './router'
 import { SAMPLE_SECURITY_EXPLANATIONS, SAMPLE_SECURITY_TICKETS } from './sampleAnalysis'
-import { SAMPLE_COMPARISON_SNAPSHOTS } from './sampleComparison'
+import { SAMPLE_COMPARISON_SNAPSHOTS, SAMPLE_SECURITY_TREND_SNAPSHOTS } from './sampleComparison'
 import type {
   ExplainSecurityFindingRequest,
   ExplainSecurityFindingResponse,
@@ -74,7 +74,10 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
     navigate('/analyzer')
   }
 
-  async function fetchRepositorySnapshot(targetUrl: string): Promise<RepositoryInspectResponse> {
+  async function fetchRepositorySnapshot(
+    targetUrl: string,
+    commitSha?: string,
+  ): Promise<RepositoryInspectResponse> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     }
@@ -95,7 +98,9 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
     const response = await fetch(endpoint, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ repositoryUrl: targetUrl }),
+      body: JSON.stringify(
+        commitSha ? { repositoryUrl: targetUrl, commitSha } : { repositoryUrl: targetUrl },
+      ),
     })
 
     if (!response.ok) {
@@ -303,9 +308,9 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
     }
   }
 
-  async function runCompareFetch(slotId: string, targetUrl: string) {
+  async function runCompareFetch(slotId: string, targetUrl: string, commitSha?: string) {
     try {
-      const data = await fetchRepositorySnapshot(targetUrl)
+      const data = await fetchRepositorySnapshot(targetUrl, commitSha)
       setCompareSlots((prev) =>
         prev.map((slot) =>
           slot.id === slotId ? { ...slot, status: 'success', error: null, data } : slot,
@@ -323,7 +328,7 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
     }
   }
 
-  function handleAddCompareUrl(targetUrl: string) {
+  function handleAddCompareUrl(targetUrl: string, commitSha?: string) {
     if (isDemoMode || compareSlots.length >= 3) {
       return
     }
@@ -339,7 +344,7 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
         data: null,
       },
     ])
-    void runCompareFetch(slotId, targetUrl)
+    void runCompareFetch(slotId, targetUrl, commitSha)
   }
 
   function handleRetryCompareSlot(slotId: string) {
@@ -406,6 +411,19 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
     }))
     setCompareSlots(sampleSlots)
     setBaselineId(sampleSlots[0].id)
+  }
+
+  function handleTrySampleSecurityTrend() {
+    const trendSlots: CompareSlot[] = SAMPLE_SECURITY_TREND_SNAPSHOTS.map((snapshot, index) => ({
+      id: `sample-trend-${index + 1}`,
+      source: 'sample',
+      repoUrl: `https://github.com/${snapshot.repository}`,
+      status: 'success',
+      error: null,
+      data: snapshot,
+    }))
+    setCompareSlots(trendSlots)
+    setBaselineId(trendSlots[0].id)
   }
 
   return (
@@ -504,6 +522,8 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
             onRemoveSlot={handleRemoveCompareSlot}
             onUseAnalyzerSnapshot={handleUseAnalyzerSnapshot}
             onTrySampleComparison={handleTrySampleComparison}
+            onTrySampleSecurityTrend={handleTrySampleSecurityTrend}
+            onGenerateTicket={handleGenerateSecurityTicket}
             onNavigate={navigate}
           />
         )}

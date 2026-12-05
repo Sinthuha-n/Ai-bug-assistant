@@ -49,6 +49,7 @@ public class GitHubRepositoryInspectService {
     private static final long MAX_ANALYSIS_DURATION_MS = 10_000L;
     private static final Pattern OWNER_PATTERN = Pattern.compile("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$");
     private static final Pattern REPO_PATTERN = Pattern.compile("^[A-Za-z0-9._-]+$");
+    private static final Pattern COMMIT_SHA_PATTERN = Pattern.compile("^[0-9a-fA-F]{7,40}$");
     private static final Set<String> EXCLUDED_SEGMENTS = Set.of(
             "node_modules",
             "dist",
@@ -101,6 +102,10 @@ public class GitHubRepositoryInspectService {
     }
 
     public RepositoryInspectResponse inspectRepository(String repositoryUrl) {
+        return inspectRepository(repositoryUrl, null);
+    }
+
+    public RepositoryInspectResponse inspectRepository(String repositoryUrl, String requestedCommitSha) {
         OwnerRepo ownerRepo = parseAndValidateGitHubUrl(repositoryUrl);
 
         JsonNode repoNode = getJson("/repos/{owner}/{repo}", ownerRepo.owner(), ownerRepo.repo());
@@ -114,17 +119,35 @@ public class GitHubRepositoryInspectService {
             );
         }
 
-        JsonNode branchNode = getJson(
-                "/repos/{owner}/{repo}/branches/{branch}",
-                ownerRepo.owner(),
-                ownerRepo.repo(),
-                defaultBranch
-        );
-        String commitSha = branchNode.path("commit").path("sha").asText(null);
+        String commitSha;
+        if (requestedCommitSha != null && !requestedCommitSha.isBlank()) {
+            String trimmedSha = requestedCommitSha.trim();
+            if (!COMMIT_SHA_PATTERN.matcher(trimmedSha).matches()) {
+                throw new DraftGenerationException(
+                        HttpStatus.BAD_REQUEST,
+                        "commitSha must be a 7- to 40-character hexadecimal Git commit SHA."
+                );
+            }
+            JsonNode commitNode = getJson(
+                    "/repos/{owner}/{repo}/commits/{sha}",
+                    ownerRepo.owner(),
+                    ownerRepo.repo(),
+                    trimmedSha
+            );
+            commitSha = commitNode.path("sha").asText(null);
+        } else {
+            JsonNode branchNode = getJson(
+                    "/repos/{owner}/{repo}/branches/{branch}",
+                    ownerRepo.owner(),
+                    ownerRepo.repo(),
+                    defaultBranch
+            );
+            commitSha = branchNode.path("commit").path("sha").asText(null);
+        }
         if (commitSha == null || commitSha.isBlank()) {
             throw new DraftGenerationException(
                     HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Repository default branch has no commits."
+                    "Repository commit could not be resolved."
             );
         }
 

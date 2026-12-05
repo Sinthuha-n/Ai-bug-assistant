@@ -1931,6 +1931,19 @@ pre,
   }
 }
 
+/* Security Risk Trend Chart */
+.trend-chart-container {
+  overflow-x: auto;
+  padding: 0.5rem 0;
+}
+
+.trend-svg {
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  display: block;
+}
+
 /* AI Security Explanation Panel */
 .ai-explain-panel {
   margin-top: 0.5rem;

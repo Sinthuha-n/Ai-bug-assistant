@@ -1742,4 +1742,45 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     expect(screen.getByText('AI-generated draft')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Publish to GitHub' })).toBeTruthy()
   })
+
+  it('compares cross-repo and same-repo 3-commit security trends offline with filters and ticket generation', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    window.history.replaceState(null, '', '/compare')
+    render(<App isDemoMode={true} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try sample comparison' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Security Comparison' }))
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const secComp = screen.getByLabelText('Security comparison')
+    expect(secComp.textContent).toContain('Cross-repository')
+    expect(secComp.textContent).toContain('+8 points')
+    expect(secComp.textContent).toContain('0 pp')
+    expect(secComp.textContent).toContain('Baseline only')
+    expect(secComp.textContent).toContain('Target only')
+
+    // Switch to 3-commit same-repo sample security trend
+    fireEvent.click(within(secComp).getByRole('button', { name: /Try sample security trend/i }))
+    expect(secComp.textContent).toContain('Same repository')
+    expect(screen.getByLabelText('Security risk trend')).toBeTruthy()
+    expect(screen.getByLabelText('Dependency risk score trend chart')).toBeTruthy()
+    expect(secComp.textContent).toContain('-23 points')
+
+    // Filter by Resolved
+    fireEvent.change(within(secComp).getByLabelText('Filter comparison findings by status'), {
+      target: { value: 'RESOLVED' },
+    })
+    const diffSection = within(secComp).getByLabelText('Security findings diff')
+    expect(diffSection.textContent).toContain('GHSA-jfh8-c2jp-5v3q')
+
+    // Filter by New and generate fix ticket
+    fireEvent.change(within(secComp).getByLabelText('Filter comparison findings by status'), {
+      target: { value: 'NEW' },
+    })
+    expect(diffSection.textContent).toContain('GHSA-axios-new')
+    fireEvent.click(within(diffSection).getByRole('button', { name: 'Generate Fix Ticket' }))
+
+    const sourceRef = await screen.findByLabelText('Security ticket source reference')
+    expect(sourceRef.textContent).toContain('GHSA-axios-new')
+  })
 })
