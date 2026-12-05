@@ -1,9 +1,19 @@
 import { Fragment, useMemo, useState } from 'react'
-import type { VulnerabilityAnalysisResult } from '../types'
+import type { ExplainSecurityFindingRequest, VulnerabilityAnalysisResult } from '../types'
+import {
+  useFindingExplanation,
+  useSecurityTicketAction,
+  type ExplainHandler,
+  type GenerateTicketHandler,
+} from '../useFindingExplanation'
+import { SecurityExplanationPanel } from './SecurityExplanationPanel'
 
 interface VulnerabilitiesSectionProps {
   analysis: VulnerabilityAnalysisResult
+  repository?: string
   label: string
+  onExplainFinding?: ExplainHandler
+  onGenerateTicket?: GenerateTicketHandler
 }
 
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'] as const
@@ -38,11 +48,20 @@ function severityBadgeClass(severity: string): string {
   }
 }
 
-export function VulnerabilitiesSection({ analysis, label }: VulnerabilitiesSectionProps) {
+export function VulnerabilitiesSection({
+  analysis,
+  repository,
+  label,
+  onExplainFinding,
+  onGenerateTicket,
+}: VulnerabilitiesSectionProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [severityFilter, setSeverityFilter] = useState('ALL')
   const [ecosystemFilter, setEcosystemFilter] = useState('ALL')
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
+  const { entries: aiEntries, requestExplanation, retryExplanation } = useFindingExplanation(onExplainFinding)
+  const { loadingKey: ticketLoadingKey, errorKey: ticketErrorKey, errorMessage: ticketError, triggerTicket } =
+    useSecurityTicketAction(onGenerateTicket)
 
   const statusLabel =
     analysis.status === 'MEASURED'
@@ -233,6 +252,17 @@ export function VulnerabilitiesSection({ analysis, label }: VulnerabilitiesSecti
                     const allFiles = Array.from(
                       new Set(finding.affectedPackages.flatMap((pkg) => pkg.sourceFiles)),
                     )
+                    const primaryPkg = finding.affectedPackages[0]
+                    const explainKey = `vuln:${finding.advisoryId}`
+                    const explainState = aiEntries[explainKey]
+                    const explainReq: ExplainSecurityFindingRequest = {
+                      repository: repository ?? '',
+                      commitSha: analysis.commitSha,
+                      findingType: 'DEPENDENCY',
+                      findingId: finding.advisoryId,
+                      filePath: allFiles[0] ?? null,
+                      packageName: primaryPkg?.name ?? null,
+                    }
                     return (
                       <Fragment key={finding.advisoryId}>
                         <tr>
@@ -285,14 +315,37 @@ export function VulnerabilitiesSection({ analysis, label }: VulnerabilitiesSecti
                             )}
                           </td>
                           <td>
-                            <button
-                              type="button"
-                              className="button-secondary button-compact"
-                              aria-expanded={isExpanded}
-                              onClick={() => toggleExpanded(finding.advisoryId)}
-                            >
-                              {isExpanded ? 'Hide' : 'Details'}
-                            </button>
+                            <div className="stack-pills">
+                              <button
+                                type="button"
+                                className="button-secondary button-compact"
+                                aria-expanded={isExpanded}
+                                onClick={() => toggleExpanded(finding.advisoryId)}
+                              >
+                                {isExpanded ? 'Hide' : 'Details'}
+                              </button>
+                              {onExplainFinding && (
+                                <button
+                                  type="button"
+                                  className="button-secondary button-compact"
+                                  onClick={() => void requestExplanation(explainKey, explainReq)}
+                                >
+                                  {explainState?.open && explainState.data
+                                    ? 'Hide AI'
+                                    : 'Explain with AI'}
+                                </button>
+                              )}
+                              {onGenerateTicket && (
+                                <button
+                                  type="button"
+                                  className="button-primary button-compact"
+                                  disabled={ticketLoadingKey !== null}
+                                  onClick={() => void triggerTicket(explainKey, explainReq)}
+                                >
+                                  {ticketLoadingKey === explainKey ? 'Generating…' : 'Generate Fix Ticket'}
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                         {isExpanded && (
@@ -332,6 +385,37 @@ export function VulnerabilitiesSection({ analysis, label }: VulnerabilitiesSecti
                                     </div>
                                   )}
                                 </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                        {explainState?.open && (
+                          <tr className="vuln-detail-row">
+                            <td colSpan={6}>
+                              <SecurityExplanationPanel
+                                loading={explainState.loading}
+                                error={explainState.error}
+                                explanation={explainState.data}
+                                onRetry={() => void retryExplanation(explainKey, explainReq)}
+                              />
+                            </td>
+                          </tr>
+                        )}
+                        {ticketErrorKey === explainKey && ticketError && (
+                          <tr className="vuln-detail-row">
+                            <td colSpan={6}>
+                              <div className="error-banner" role="alert">
+                                <div>
+                                  <strong>Could not generate fix ticket</strong>
+                                  <p>{ticketError}</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  className="button-retry"
+                                  onClick={() => void triggerTicket(explainKey, explainReq)}
+                                >
+                                  Retry
+                                </button>
                               </div>
                             </td>
                           </tr>

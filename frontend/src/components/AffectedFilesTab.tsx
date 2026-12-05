@@ -1,8 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { FileFindingEntry, FileSecurityEntry, FileSecurityReportResult } from '../types'
+import type {
+  ExplainSecurityFindingRequest,
+  FileFindingEntry,
+  FileSecurityEntry,
+  FileSecurityReportResult,
+} from '../types'
+import {
+  useFindingExplanation,
+  useSecurityTicketAction,
+  type ExplainHandler,
+  type GenerateTicketHandler,
+} from '../useFindingExplanation'
+import { SecurityExplanationPanel } from './SecurityExplanationPanel'
 
 interface AffectedFilesTabProps {
   report: FileSecurityReportResult
+  repository?: string
+  onExplainFinding?: ExplainHandler
+  onGenerateTicket?: GenerateTicketHandler
 }
 
 interface TreeNode {
@@ -138,7 +153,15 @@ function buildFileTree(files: FileSecurityEntry[], sortBy: 'SEVERITY' | 'COUNT')
   return finalizeNodes(rootMap)
 }
 
-export function AffectedFilesTab({ report }: AffectedFilesTabProps) {
+export function AffectedFilesTab({
+  report,
+  repository,
+  onExplainFinding,
+  onGenerateTicket,
+}: AffectedFilesTabProps) {
+  const { entries: aiEntries, requestExplanation, retryExplanation } = useFindingExplanation(onExplainFinding)
+  const { loadingKey: ticketLoadingKey, errorKey: ticketErrorKey, errorMessage: ticketError, triggerTicket } =
+    useSecurityTicketAction(onGenerateTicket)
   const [searchQuery, setSearchQuery] = useState('')
   const [severityFilter, setSeverityFilter] = useState('ALL')
   const [categoryFilter, setCategoryFilter] = useState('ALL')
@@ -399,6 +422,17 @@ export function AffectedFilesTab({ report }: AffectedFilesTabProps) {
                           ? `Line ${finding.startLine}–${finding.endLine}`
                           : `Line ${finding.startLine}`
                         : null
+                    const explainKey = `${selectedFile.filePath}:${finding.findingType}:${finding.id}:${finding.startLine ?? 0}:${finding.packageName ?? ''}:${idx}`
+                    const explainState = aiEntries[explainKey]
+                    const explainReq: ExplainSecurityFindingRequest = {
+                      repository: repository ?? '',
+                      commitSha: report.commitSha,
+                      findingType: finding.findingType === 'DEPENDENCY' ? 'DEPENDENCY' : 'SOURCE_CODE',
+                      findingId: finding.id,
+                      filePath: selectedFile.filePath,
+                      startLine: finding.startLine,
+                      packageName: finding.packageName,
+                    }
 
                     return (
                       <li
@@ -422,16 +456,39 @@ export function AffectedFilesTab({ report }: AffectedFilesTabProps) {
                             <code>{finding.id}</code>
                             {lineLabel && <span className="badge badge-muted">{lineLabel}</span>}
                           </div>
-                          {finding.githubLineUrl && finding.startLine !== null && (
-                            <a
-                              href={finding.githubLineUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="dependency-declared-note"
-                            >
-                              View line on GitHub
-                            </a>
-                          )}
+                          <div className="stack-pills">
+                            {finding.githubLineUrl && finding.startLine !== null && (
+                              <a
+                                href={finding.githubLineUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="dependency-declared-note"
+                              >
+                                View line on GitHub
+                              </a>
+                            )}
+                            {onExplainFinding && (
+                              <button
+                                type="button"
+                                className="button-secondary button-compact"
+                                onClick={() => void requestExplanation(explainKey, explainReq)}
+                              >
+                                {explainState?.open && explainState.data
+                                  ? 'Hide AI explanation'
+                                  : 'Explain with AI'}
+                              </button>
+                            )}
+                            {onGenerateTicket && (
+                              <button
+                                type="button"
+                                className="button-primary button-compact"
+                                disabled={ticketLoadingKey !== null}
+                                onClick={() => void triggerTicket(explainKey, explainReq)}
+                              >
+                                {ticketLoadingKey === explainKey ? 'Generating ticket…' : 'Generate Fix Ticket'}
+                              </button>
+                            )}
+                          </div>
                         </div>
 
                         <p className="priority-finding-title">{finding.category}</p>
@@ -460,6 +517,30 @@ export function AffectedFilesTab({ report }: AffectedFilesTabProps) {
                             </div>
                           )}
                         </div>
+
+                        {explainState?.open && (
+                          <SecurityExplanationPanel
+                            loading={explainState.loading}
+                            error={explainState.error}
+                            explanation={explainState.data}
+                            onRetry={() => void retryExplanation(explainKey, explainReq)}
+                          />
+                        )}
+                        {ticketErrorKey === explainKey && ticketError && (
+                          <div className="error-banner" role="alert">
+                            <div>
+                              <strong>Could not generate fix ticket</strong>
+                              <p>{ticketError}</p>
+                            </div>
+                            <button
+                              type="button"
+                              className="button-retry"
+                              onClick={() => void triggerTicket(explainKey, explainReq)}
+                            >
+                              Retry
+                            </button>
+                          </div>
+                        )}
                       </li>
                     )
                   })}

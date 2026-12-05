@@ -287,6 +287,69 @@ export interface FileSecurityReportResult {
   files: FileSecurityEntry[];
 }
 
+export interface ExplainSecurityFindingRequest {
+  repository: string;
+  commitSha: string;
+  findingType: 'DEPENDENCY' | 'SOURCE_CODE';
+  findingId: string;
+  filePath?: string | null;
+  startLine?: number | null;
+  packageName?: string | null;
+}
+
+export interface ExplainSecurityFindingResponse {
+  findingId: string;
+  findingType: string;
+  category: string;
+  severity: string;
+  confidence: string;
+  filePath: string | null;
+  startLine: number | null;
+  endLine: number | null;
+  packageName: string | null;
+  affectedVersion: string | null;
+  verifiedFixedVersions: string[];
+  advisoryAliases: string[];
+  advisoryReferences: string[];
+  sanitizedEvidence: string;
+  simpleExplanation: string;
+  securityImpact: string;
+  detectionReason: string;
+  remediationSteps: string[];
+  suggestedCorrection: string;
+  verificationChecklist: string[];
+  limitationsAndQuestions: string[];
+  aiGenerated: boolean;
+  cached: boolean;
+}
+
+export interface SecurityFixTicketResponse {
+  repository: string;
+  commitSha: string;
+  findingId: string;
+  findingType: string;
+  category: string;
+  originalSeverity: string;
+  confidence: string;
+  packageName: string | null;
+  affectedVersion: string | null;
+  verifiedFixedVersions: string[];
+  advisoryReferences: string[];
+  filePath: string | null;
+  startLine: number | null;
+  endLine: number | null;
+  sanitizedEvidence: string;
+  title: string;
+  problemDescription: string;
+  securityImpact: string;
+  affectedLocationsSummary: string;
+  recommendedRemediation: string;
+  acceptanceCriteria: string[];
+  verificationChecklist: string[];
+  limitationsAndNotes: string[];
+  aiGenerated: boolean;
+}
+
 export interface RepositoryInspectResponse {
   repository: string;
   defaultBranch: string;

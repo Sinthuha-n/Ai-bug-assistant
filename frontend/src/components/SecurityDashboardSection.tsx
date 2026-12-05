@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react'
 import type { FileSecurityReportResult, SecurityDashboardResult } from '../types'
+import type { ExplainHandler, GenerateTicketHandler } from '../useFindingExplanation'
 import { AffectedFilesTab } from './AffectedFilesTab'
 
 interface SecurityDashboardSectionProps {
   dashboard: SecurityDashboardResult
   fileReport?: FileSecurityReportResult | null
+  repository?: string
   label: string
+  onExplainFinding?: ExplainHandler
+  onGenerateTicket?: GenerateTicketHandler
 }
 
 const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'] as const
@@ -73,7 +77,10 @@ function riskLevelBadgeClass(riskLevel: string): string {
 export function SecurityDashboardSection({
   dashboard,
   fileReport,
+  repository,
   label,
+  onExplainFinding,
+  onGenerateTicket,
 }: SecurityDashboardSectionProps) {
   const [activeTab, setActiveTab] = useState<'overview' | 'affected-files'>('overview')
   const [selectedSeverity, setSelectedSeverity] = useState<string>('ALL')
@@ -148,7 +155,12 @@ export function SecurityDashboardSection({
 
       {activeTab === 'affected-files' ? (
         fileReport ? (
-          <AffectedFilesTab report={fileReport} />
+          <AffectedFilesTab
+            report={fileReport}
+            repository={repository}
+            onExplainFinding={onExplainFinding}
+            onGenerateTicket={onGenerateTicket}
+          />
         ) : (
           <p className="empty-questions">No file-level security report available for this snapshot.</p>
         )

@@ -1458,4 +1458,288 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     })
     expect(treePanel.textContent).toContain('package-lock.json')
   })
+
+  it('loads sample AI vulnerability explanation without API calls and copies suggested fix in demo mode', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    window.history.replaceState(null, '', '/analyzer')
+    render(<App isDemoMode={true} />)
+
+    const vulnSection = screen.getByLabelText('Vulnerabilities')
+    const explainButtons = within(vulnSection).getAllByRole('button', { name: 'Explain with AI' })
+    fireEvent.click(explainButtons[0])
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const aiPanel = await within(vulnSection).findByLabelText('AI security explanation')
+    expect(aiPanel.textContent).toContain('Sample AI explanation')
+    expect(aiPanel.textContent).toContain('What is the problem?')
+    expect(aiPanel.textContent).toContain('Why does it matter?')
+    expect(aiPanel.textContent).toContain('How can I fix it?')
+    expect(aiPanel.textContent).toContain('How can I verify the fix?')
+    expect(aiPanel.textContent).toContain('npm install lodash@4.17.21')
+
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    fireEvent.click(within(aiPanel).getByRole('button', { name: 'Copy' }))
+    await waitFor(() => {
+      expect(within(aiPanel).getByRole('button', { name: 'Copied' })).toBeTruthy()
+    })
+    expect(writeText).toHaveBeenCalledWith('npm install lodash@4.17.21')
+  })
+
+  it('handles live AI explanation error, retry, and success states', async () => {
+    const livePayload = {
+      repository: 'octocat/explain-test',
+      defaultBranch: 'main',
+      commitSha: '1234567890abcdef',
+      shortSha: '1234567',
+      totalFilesReturned: 1,
+      truncated: false,
+      truncationNotice: null,
+      files: [{ path: 'src/Dao.java', size: 100 }],
+      metrics: [],
+      securityScan: {
+        status: 'MEASURED',
+        note: 'Scanned 1 file.',
+        commitSha: '1234567890abcdef',
+        scannedFiles: 1,
+        totalEligibleFiles: 1,
+        totalFindings: 1,
+        severityCounts: { CRITICAL: 0, HIGH: 1, MEDIUM: 0, LOW: 0 },
+        unsupportedFiles: [],
+        skippedOrFailedFiles: [],
+        findings: [
+          {
+            ruleId: 'SEC-SQLI-001',
+            category: 'SQL Injection',
+            severity: 'HIGH',
+            confidence: 'MEDIUM',
+            filePath: 'src/Dao.java',
+            startLine: 10,
+            endLine: 10,
+            evidence: 'return "SELECT * FROM users WHERE id = " + id;',
+            explanation: 'Potential SQLi',
+            remediation: 'Use bind params',
+          },
+        ],
+      },
+    }
+
+    const aiResponse = {
+      findingId: 'SEC-SQLI-001',
+      findingType: 'SOURCE_CODE',
+      category: 'SQL Injection',
+      severity: 'HIGH',
+      confidence: 'MEDIUM',
+      filePath: 'src/Dao.java',
+      startLine: 10,
+      endLine: 10,
+      packageName: null,
+      affectedVersion: null,
+      verifiedFixedVersions: [],
+      advisoryAliases: [],
+      advisoryReferences: [],
+      sanitizedEvidence: 'return "SELECT * FROM users WHERE id = " + id;',
+      simpleExplanation: 'Dynamic SQL string concatenation detected.',
+      securityImpact: 'Could allow unauthorized database access.',
+      detectionReason: 'Matched SQL SELECT with + concatenation.',
+      remediationSteps: ['Use JdbcTemplate bind parameters.'],
+      suggestedCorrection: 'jdbcTemplate.query("SELECT * FROM users WHERE id = ?", id);',
+      verificationChecklist: ['Run DAO tests.'],
+      limitationsAndQuestions: ['Verify caller input validation.'],
+      aiGenerated: true,
+      cached: false,
+    }
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(livePayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'AI provider rate limit exceeded.' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(aiResponse), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+
+    render(<App initialRoute="/" />)
+    fireEvent.change(screen.getByLabelText('GitHub repository URL'), {
+      target: { value: 'https://github.com/octocat/explain-test' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    const secSection = await screen.findByLabelText('Source code security')
+    fireEvent.click(within(secSection).getByRole('button', { name: 'Explain with AI' }))
+
+    const alert = await within(secSection).findByRole('alert')
+    expect(alert.textContent).toContain('AI provider rate limit exceeded.')
+
+    fireEvent.click(within(secSection).getByRole('button', { name: 'Retry' }))
+    const aiPanel = await within(secSection).findByLabelText('AI security explanation')
+    expect(aiPanel.textContent).toContain('AI-generated guidance')
+    expect(aiPanel.textContent).toContain('Dynamic SQL string concatenation detected.')
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+  })
+
+  it('generates offline sample fix ticket from Analyzer, opens Bug Assistant, and exports edited Markdown without API calls', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    window.history.replaceState(null, '', '/analyzer')
+    render(<App isDemoMode={true} />)
+
+    const vulnSection = screen.getByLabelText('Vulnerabilities')
+    const ticketButtons = within(vulnSection).getAllByRole('button', { name: 'Generate Fix Ticket' })
+    fireEvent.click(ticketButtons[0])
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const sourceRef = await screen.findByLabelText('Security ticket source reference')
+    expect(sourceRef.textContent).toContain('GHSA-jf85-cpcp-j695')
+    expect(screen.getByText('Sample draft')).toBeTruthy()
+    expect(screen.getByText('Security Ticket · HIGH')).toBeTruthy()
+
+    const titleInput = screen.getByLabelText('Title') as HTMLInputElement
+    expect(titleInput.value).toContain('lodash')
+    fireEvent.change(titleInput, { target: { value: 'Edited Security Fix Title' } })
+
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Markdown' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
+    })
+    expect(writeText.mock.calls[0][0]).toContain('# Edited Security Fix Title')
+    expect(writeText.mock.calls[0][0]).toContain('lodash@4.17.20')
+  })
+
+  it('handles live security fix ticket generation error, retry, and GitHub publish confirmation', async () => {
+    const livePayload = {
+      repository: 'octocat/ticket-test',
+      defaultBranch: 'main',
+      commitSha: '1234567890abcdef',
+      shortSha: '1234567',
+      totalFilesReturned: 1,
+      truncated: false,
+      truncationNotice: null,
+      files: [{ path: 'src/Dao.java', size: 100 }],
+      metrics: [],
+      securityScan: {
+        status: 'MEASURED',
+        note: 'Scanned 1 file.',
+        commitSha: '1234567890abcdef',
+        scannedFiles: 1,
+        totalEligibleFiles: 1,
+        totalFindings: 1,
+        severityCounts: { CRITICAL: 0, HIGH: 1, MEDIUM: 0, LOW: 0 },
+        unsupportedFiles: [],
+        skippedOrFailedFiles: [],
+        findings: [
+          {
+            ruleId: 'SEC-SQLI-001',
+            category: 'SQL Injection',
+            severity: 'HIGH',
+            confidence: 'MEDIUM',
+            filePath: 'src/Dao.java',
+            startLine: 10,
+            endLine: 10,
+            evidence: 'return "SELECT * FROM users WHERE id = " + id;',
+            explanation: 'Potential SQLi',
+            remediation: 'Use bind params',
+          },
+        ],
+      },
+    }
+
+    const ticketResponse = {
+      repository: 'octocat/ticket-test',
+      commitSha: '1234567890abcdef',
+      findingId: 'SEC-SQLI-001',
+      findingType: 'SOURCE_CODE',
+      category: 'SQL Injection',
+      originalSeverity: 'HIGH',
+      confidence: 'MEDIUM',
+      packageName: null,
+      affectedVersion: null,
+      verifiedFixedVersions: [],
+      advisoryReferences: [],
+      filePath: 'src/Dao.java',
+      startLine: 10,
+      endLine: 10,
+      sanitizedEvidence: 'return "SELECT * FROM users WHERE id = " + id;',
+      title: '[Security] Fix SQL injection in src/Dao.java',
+      problemDescription: 'Concatenated SQL query at line 10.',
+      securityImpact: 'Unauthorized DB access.',
+      affectedLocationsSummary: 'src/Dao.java (L10)',
+      recommendedRemediation: 'Use JdbcTemplate bind parameters.',
+      acceptanceCriteria: ['Query uses bind parameters.'],
+      verificationChecklist: ['Run DAO tests.'],
+      limitationsAndNotes: ['Heuristic static analysis finding.'],
+      aiGenerated: true,
+    }
+
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(livePayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'AI provider timed out.' }), {
+          status: 504,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(ticketResponse), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(['octocat/ticket-test']), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+
+    render(<App initialRoute="/" />)
+    fireEvent.change(screen.getByLabelText('GitHub repository URL'), {
+      target: { value: 'https://github.com/octocat/ticket-test' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    const secSection = await screen.findByLabelText('Source code security')
+    fireEvent.click(within(secSection).getByRole('button', { name: 'Generate Fix Ticket' }))
+
+    const alert = await within(secSection).findByRole('alert')
+    expect(alert.textContent).toContain('AI provider timed out.')
+
+    fireEvent.click(within(secSection).getByRole('button', { name: 'Retry' }))
+
+    const sourceRef = await screen.findByLabelText('Security ticket source reference')
+    expect(sourceRef.textContent).toContain('SEC-SQLI-001')
+    expect(screen.getByText('AI-generated draft')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Publish to GitHub' })).toBeTruthy()
+  })
 })
