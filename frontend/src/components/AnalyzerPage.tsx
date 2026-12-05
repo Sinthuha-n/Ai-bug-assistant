@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import type { ReportFormat, ReportType } from '../reportExport'
+import type { ToolkitRoute } from '../router'
 import {
   SAMPLE_ANALYSIS,
   SAMPLE_CODE_ANALYSIS,
@@ -13,18 +14,23 @@ import type { CodeAnalysisResult, MetricStatus, RepositoryInspectResponse } from
 import type { ExplainHandler, GenerateTicketHandler } from '../useFindingExplanation'
 import { DependenciesSection } from './DependenciesSection'
 import { ExportReportDialog } from './ExportReportDialog'
-import { SecurityDashboardSection } from './SecurityDashboardSection'
-import { SourceSecuritySection } from './SourceSecuritySection'
-import { VulnerabilitiesSection } from './VulnerabilitiesSection'
+import { isValidGitHubRepoUrl } from './HomePage'
+import { AnalysisSkeleton, CircularScoreRing } from './VisualPrimitives'
 
 interface AnalyzerPageProps {
   inspectedRepo?: RepositoryInspectResponse | null
   isLoading?: boolean
+  isDemoMode?: boolean
+  repoUrl?: string
+  inspectError?: string | null
+  onRepoUrlChange?: (value: string) => void
+  onAnalyzeRepo?: () => void
   onShowSample?: () => void
   onAddToCompare?: () => void
   onExplainFinding?: ExplainHandler
   onGenerateTicket?: GenerateTicketHandler
   onExportLiveReport?: (reportType: ReportType, format: ReportFormat) => Promise<void>
+  onNavigate?: (route: ToolkitRoute) => void
 }
 
 function formatMetricStatus(status: MetricStatus): string {
@@ -177,11 +183,15 @@ function formatBytes(size: number | null): string {
 export function AnalyzerPage({
   inspectedRepo,
   isLoading = false,
+  isDemoMode = false,
+  repoUrl = '',
+  inspectError = null,
+  onRepoUrlChange,
+  onAnalyzeRepo,
   onShowSample,
   onAddToCompare,
-  onExplainFinding,
-  onGenerateTicket,
   onExportLiveReport,
+  onNavigate,
 }: AnalyzerPageProps) {
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     SAMPLE_ANALYSIS.categories[0].id,
@@ -230,15 +240,19 @@ export function AnalyzerPage({
     [],
   )
 
+  const canAnalyze = !isDemoMode && Boolean(onAnalyzeRepo) && isValidGitHubRepoUrl(repoUrl) && !isLoading
+
+  function handleQuickAnalyze(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (canAnalyze && onAnalyzeRepo) {
+      onAnalyzeRepo()
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="layout">
-        <section className="card" aria-label="Analyzing repository" aria-busy="true">
-          <h1>Analyzing repository…</h1>
-          <p className="subtitle">
-            Fetching commit snapshot, parsing dependency manifests, and scanning for known vulnerabilities via OSV.
-          </p>
-        </section>
+        <AnalysisSkeleton title="Analyzing repository…" repoUrl={repoUrl} />
       </div>
     )
   }
@@ -309,32 +323,71 @@ export function AnalyzerPage({
               </p>
             </div>
             <div className="stack-pills">
-              <span className="badge">Live snapshot</span>
+              <span className="badge badge-mint">Live snapshot</span>
               {complexity?.difficultyBand && (
-                <span className="badge">{complexity.difficultyBand}</span>
+                <span className="badge badge-violet">{complexity.difficultyBand}</span>
               )}
               {complexity?.provisional && (
                 <span className="badge badge-partial">
                   Provisional ({complexity.measuredWeightCoverage}% coverage)
                 </span>
               )}
+              {onNavigate && (
+                <button
+                  type="button"
+                  className="button-primary button-sm"
+                  onClick={() => onNavigate('/security')}
+                >
+                  Open Security Analysis
+                </button>
+              )}
             </div>
           </div>
 
+          {!isDemoMode && onAnalyzeRepo && onRepoUrlChange && (
+            <form onSubmit={handleQuickAnalyze} className="inline-repo-form">
+              <input
+                type="url"
+                className="input mono"
+                value={repoUrl}
+                onChange={(e) => onRepoUrlChange(e.target.value)}
+                placeholder="https://github.com/owner/repository"
+                aria-label="Repository URL for complexity analysis"
+              />
+              <button type="submit" className="button-primary" disabled={!canAnalyze}>
+                Analyze
+              </button>
+            </form>
+          )}
+          {inspectError && (
+            <div className="error-banner" role="alert">
+              {inspectError}
+            </div>
+          )}
+
           {complexity ? (
             <div className="analyzer-summary-bar">
-              <div className="score-box">
-                <span className="preview-label">Overall Score</span>
-                <p className="score-value">
-                  {complexity.overallScore !== null ? (
-                    <>
-                      {complexity.overallScore}
-                      <span className="score-max"> / 100</span>
-                    </>
-                  ) : (
-                    <span className="score-max">Not measured</span>
-                  )}
-                </p>
+              <div className="score-box score-box-ring">
+                <CircularScoreRing
+                  score={complexity.overallScore}
+                  size={104}
+                  tone="violet"
+                  label="Score"
+                  sublabel="/ 100"
+                />
+                <div>
+                  <span className="preview-label">Overall Score</span>
+                  <p className="score-value">
+                    {complexity.overallScore !== null ? (
+                      <>
+                        {complexity.overallScore}
+                        <span className="score-max"> / 100</span>
+                      </>
+                    ) : (
+                      <span className="score-max">Not measured</span>
+                    )}
+                  </p>
+                </div>
               </div>
 
               <div className="stack-box">
@@ -526,41 +579,10 @@ export function AnalyzerPage({
           />
         )}
 
-        {inspectedRepo.securityDashboard && (
-          <SecurityDashboardSection
-            dashboard={inspectedRepo.securityDashboard}
-            fileReport={inspectedRepo.fileSecurityReport}
-            repository={inspectedRepo.repository}
-            label={`Commit ${inspectedRepo.shortSha}`}
-            onExplainFinding={onExplainFinding}
-            onGenerateTicket={onGenerateTicket}
-          />
-        )}
-
         {inspectedRepo.dependencies && (
           <DependenciesSection
             analysis={inspectedRepo.dependencies}
             label={`Commit ${inspectedRepo.shortSha}`}
-          />
-        )}
-
-        {inspectedRepo.vulnerabilities && (
-          <VulnerabilitiesSection
-            analysis={inspectedRepo.vulnerabilities}
-            repository={inspectedRepo.repository}
-            label={`Commit ${inspectedRepo.shortSha}`}
-            onExplainFinding={onExplainFinding}
-            onGenerateTicket={onGenerateTicket}
-          />
-        )}
-
-        {inspectedRepo.securityScan && (
-          <SourceSecuritySection
-            scan={inspectedRepo.securityScan}
-            label={`Commit ${inspectedRepo.shortSha}`}
-            repository={inspectedRepo.repository}
-            onExplainFinding={onExplainFinding}
-            onGenerateTicket={onGenerateTicket}
           />
         )}
 
@@ -645,8 +667,17 @@ export function AnalyzerPage({
             </p>
           </div>
           <div className="stack-pills">
-            <span className="badge">Sample analysis</span>
+            <span className="badge badge-violet">Sample analysis</span>
             <span className="badge badge-band">{SAMPLE_ANALYSIS.difficultyBand}</span>
+            {onNavigate && (
+              <button
+                type="button"
+                className="button-primary button-compact"
+                onClick={() => onNavigate('/security')}
+              >
+                Open Security Analysis
+              </button>
+            )}
             <button
               type="button"
               className="button-secondary button-compact"
@@ -657,13 +688,43 @@ export function AnalyzerPage({
           </div>
         </div>
 
+        {!isDemoMode && onAnalyzeRepo && onRepoUrlChange && (
+          <form onSubmit={handleQuickAnalyze} className="inline-repo-form">
+            <input
+              type="url"
+              className="input mono"
+              value={repoUrl}
+              onChange={(e) => onRepoUrlChange(e.target.value)}
+              placeholder="https://github.com/owner/repository"
+              aria-label="Repository URL for complexity analysis"
+            />
+            <button type="submit" className="button-primary" disabled={!canAnalyze}>
+              Analyze
+            </button>
+          </form>
+        )}
+        {inspectError && (
+          <div className="error-banner" role="alert">
+            {inspectError}
+          </div>
+        )}
+
         <div className="analyzer-summary-bar">
-          <div className="score-box">
-            <span className="preview-label">Overall Score</span>
-            <p className="score-value">
-              {SAMPLE_ANALYSIS.overallScore}
-              <span className="score-max"> / 100</span>
-            </p>
+          <div className="score-box score-box-ring">
+            <CircularScoreRing
+              score={SAMPLE_ANALYSIS.overallScore}
+              size={104}
+              tone="violet"
+              label="Score"
+              sublabel="/ 100"
+            />
+            <div>
+              <span className="preview-label">Overall Score</span>
+              <p className="score-value">
+                {SAMPLE_ANALYSIS.overallScore}
+                <span className="score-max"> / 100</span>
+              </p>
+            </div>
           </div>
 
           <div className="stack-box">
@@ -739,34 +800,9 @@ export function AnalyzerPage({
         label="Sample code analysis"
       />
 
-      <SecurityDashboardSection
-        dashboard={SAMPLE_SECURITY_DASHBOARD}
-        fileReport={SAMPLE_FILE_SECURITY_REPORT}
-        repository={SAMPLE_ANALYSIS.repository}
-        label="Sample security dashboard"
-        onExplainFinding={onExplainFinding}
-        onGenerateTicket={onGenerateTicket}
-      />
-
       <DependenciesSection
         analysis={SAMPLE_DEPENDENCIES}
         label="Sample dependencies"
-      />
-
-      <VulnerabilitiesSection
-        analysis={SAMPLE_VULNERABILITIES}
-        repository={SAMPLE_ANALYSIS.repository}
-        label="Sample vulnerabilities"
-        onExplainFinding={onExplainFinding}
-        onGenerateTicket={onGenerateTicket}
-      />
-
-      <SourceSecuritySection
-        scan={SAMPLE_SECURITY_SCAN}
-        repository={SAMPLE_ANALYSIS.repository}
-        label="Sample security scan"
-        onExplainFinding={onExplainFinding}
-        onGenerateTicket={onGenerateTicket}
       />
 
       {showExportDialog && (

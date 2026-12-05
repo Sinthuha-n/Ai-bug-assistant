@@ -16,14 +16,24 @@ import com.planora.bugassistant.config.OsvProperties;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
 import com.planora.bugassistant.dto.RepositoryMetric;
 import com.planora.bugassistant.exception.DraftGenerationException;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.ClientHttpRequest;
+import org.springframework.http.client.ClientHttpRequestFactory;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.mock.http.client.MockClientHttpRequest;
+import org.springframework.mock.http.client.MockClientHttpResponse;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -379,5 +389,140 @@ class GitHubRepositoryInspectServiceTest {
         assertThat(byId.get("source_files").value()).isEqualTo(2);
         assertThat(byId.get("source_files").status()).isEqualTo("MEASURED");
         server.verify();
+    }
+
+    @Test
+    void inspectRepository_reusesCachedSnapshotForSameRepoAndCommit() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15, 1);
+        OsvProperties cachedOsv = new OsvProperties("https://api.osv.dev", 15, false, 1800L);
+        GitHubRepositoryInspectService service = new GitHubRepositoryInspectService(
+                builder.build(),
+                properties,
+                objectMapper,
+                metricsAnalyzer,
+                scoringService,
+                deepCodeAnalyzer,
+                dependencyAnalyzer,
+                disabledVulnerabilityScanner,
+                securityCodeScanner,
+                securityDashboardService,
+                fileSecurityReportService,
+                cachedOsv
+        );
+
+        String commitSha = "abcdef1234567890";
+        server.expect(requestTo("https://api.github.com/repos/octocat/cached"))
+                .andRespond(withSuccess("{\"full_name\":\"octocat/cached\",\"default_branch\":\"main\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.github.com/repos/octocat/cached/branches/main"))
+                .andRespond(withSuccess("{\"commit\":{\"sha\":\"" + commitSha + "\"}}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.github.com/repos/octocat/cached/git/trees/" + commitSha + "?recursive=1"))
+                .andRespond(withSuccess(
+                        "{\"truncated\":false,\"tree\":[{\"path\":\"src/a.ts\",\"type\":\"blob\",\"size\":20}]}",
+                        MediaType.APPLICATION_JSON
+                ));
+        server.expect(requestTo("https://api.github.com/repos/octocat/cached/contents/src/a.ts?ref=" + commitSha))
+                .andRespond(withSuccess("export const x = 1;\n", MediaType.TEXT_PLAIN));
+
+        // Second call only resolves repo + branch HEAD, then hits snapshot cache (no tree or contents calls).
+        server.expect(requestTo("https://api.github.com/repos/octocat/cached"))
+                .andRespond(withSuccess("{\"full_name\":\"octocat/cached\",\"default_branch\":\"main\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.github.com/repos/octocat/cached/branches/main"))
+                .andRespond(withSuccess("{\"commit\":{\"sha\":\"" + commitSha + "\"}}", MediaType.APPLICATION_JSON));
+
+        RepositoryInspectResponse first = service.inspectRepository("https://github.com/octocat/cached");
+        RepositoryInspectResponse second = service.inspectRepository("https://github.com/octocat/cached");
+
+        assertThat(first.commitSha()).isEqualTo(commitSha);
+        assertThat(second).isEqualTo(first);
+        server.verify();
+    }
+
+    @Test
+    void inspectRepository_boundedConcurrencyReducesMultiFileReadLatency() {
+        String commitSha = "1122334455667788";
+        AtomicInteger contentRequests = new AtomicInteger();
+        ClientHttpRequestFactory delayedFactory = new ClientHttpRequestFactory() {
+            @Override
+            public ClientHttpRequest createRequest(URI uri, HttpMethod httpMethod) {
+                return new MockClientHttpRequest(httpMethod, uri) {
+                    @Override
+                    protected ClientHttpResponse executeInternal() throws IOException {
+                        String path = uri.getPath();
+                        String body;
+                        MediaType contentType = MediaType.APPLICATION_JSON;
+                        if (path.endsWith("/repos/octocat/perf")) {
+                            body = "{\"full_name\":\"octocat/perf\",\"default_branch\":\"main\"}";
+                        } else if (path.endsWith("/branches/main")) {
+                            body = "{\"commit\":{\"sha\":\"" + commitSha + "\"}}";
+                        } else if (path.contains("/git/trees/")) {
+                            body = """
+                                    {
+                                      "truncated": false,
+                                      "tree": [
+                                        {"path": "src/f1.ts", "type": "blob", "size": 25},
+                                        {"path": "src/f2.ts", "type": "blob", "size": 25},
+                                        {"path": "src/f3.ts", "type": "blob", "size": 25},
+                                        {"path": "src/f4.ts", "type": "blob", "size": 25},
+                                        {"path": "src/f5.ts", "type": "blob", "size": 25},
+                                        {"path": "src/f6.ts", "type": "blob", "size": 25}
+                                      ]
+                                    }
+                                    """;
+                        } else {
+                            contentRequests.incrementAndGet();
+                            try {
+                                Thread.sleep(60L);
+                            } catch (InterruptedException ex) {
+                                Thread.currentThread().interrupt();
+                            }
+                            body = "export const val = 1;\n";
+                            contentType = MediaType.TEXT_PLAIN;
+                        }
+                        MockClientHttpResponse response = new MockClientHttpResponse(
+                                new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)),
+                                HttpStatus.OK
+                        );
+                        response.getHeaders().setContentType(contentType);
+                        return response;
+                    }
+                };
+            }
+        };
+
+        RestClient restClient = RestClient.builder()
+                .baseUrl("https://api.github.com")
+                .requestFactory(delayedFactory)
+                .build();
+
+        GitHubRepositoryInspectService seqService = new GitHubRepositoryInspectService(
+                restClient,
+                new GitHubProperties("", "", List.of(), "https://api.github.com", 15, 1),
+                objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer,
+                dependencyAnalyzer, disabledVulnerabilityScanner, securityCodeScanner,
+                securityDashboardService, fileSecurityReportService
+        );
+        GitHubRepositoryInspectService concService = new GitHubRepositoryInspectService(
+                restClient,
+                new GitHubProperties("", "", List.of(), "https://api.github.com", 15, 4),
+                objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer,
+                dependencyAnalyzer, disabledVulnerabilityScanner, securityCodeScanner,
+                securityDashboardService, fileSecurityReportService
+        );
+
+        long seqStart = System.nanoTime();
+        RepositoryInspectResponse seqResp = seqService.inspectRepository("https://github.com/octocat/perf");
+        long seqMs = (System.nanoTime() - seqStart) / 1_000_000L;
+
+        long concStart = System.nanoTime();
+        RepositoryInspectResponse concResp = concService.inspectRepository("https://github.com/octocat/perf");
+        long concMs = (System.nanoTime() - concStart) / 1_000_000L;
+
+        System.out.println("PERF_BENCHMARK sequentialMs=" + seqMs + " concurrent4Ms=" + concMs);
+        assertThat(contentRequests.get()).isEqualTo(12);
+        assertThat(concResp.totalFilesReturned()).isEqualTo(seqResp.totalFilesReturned());
+        assertThat(concResp.metrics()).isEqualTo(seqResp.metrics());
+        assertThat(concMs).isLessThan(seqMs);
     }
 }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.planora.bugassistant.config.GitHubProperties;
+import com.planora.bugassistant.config.OsvProperties;
 import com.planora.bugassistant.dto.CodeAnalysisResult;
 import com.planora.bugassistant.dto.ComplexityScoreResult;
 import com.planora.bugassistant.dto.DependencyAnalysisResult;
@@ -24,10 +25,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -74,6 +83,8 @@ public class GitHubRepositoryInspectService {
     private final SecurityCodeScanner securityCodeScanner;
     private final SecurityDashboardService securityDashboardService;
     private final FileSecurityReportService fileSecurityReportService;
+    private final long snapshotCacheTtlSeconds;
+    private final ConcurrentHashMap<String, CachedSnapshotEntry> snapshotCache = new ConcurrentHashMap<>();
 
     public GitHubRepositoryInspectService(
             RestClient githubRestClient,
@@ -88,6 +99,37 @@ public class GitHubRepositoryInspectService {
             SecurityDashboardService securityDashboardService,
             FileSecurityReportService fileSecurityReportService
     ) {
+        this(
+                githubRestClient,
+                properties,
+                objectMapper,
+                metricsAnalyzer,
+                scoringService,
+                deepCodeAnalyzer,
+                dependencyAnalyzer,
+                vulnerabilityScannerService,
+                securityCodeScanner,
+                securityDashboardService,
+                fileSecurityReportService,
+                null
+        );
+    }
+
+    @Autowired
+    public GitHubRepositoryInspectService(
+            RestClient githubRestClient,
+            GitHubProperties properties,
+            ObjectMapper objectMapper,
+            RepositoryMetricsAnalyzer metricsAnalyzer,
+            ComplexityScoringService scoringService,
+            DeepCodeAnalyzer deepCodeAnalyzer,
+            DependencyAnalyzer dependencyAnalyzer,
+            VulnerabilityScannerService vulnerabilityScannerService,
+            SecurityCodeScanner securityCodeScanner,
+            SecurityDashboardService securityDashboardService,
+            FileSecurityReportService fileSecurityReportService,
+            OsvProperties osvProperties
+    ) {
         this.githubRestClient = githubRestClient;
         this.properties = properties;
         this.objectMapper = objectMapper;
@@ -99,6 +141,7 @@ public class GitHubRepositoryInspectService {
         this.securityCodeScanner = securityCodeScanner;
         this.securityDashboardService = securityDashboardService;
         this.fileSecurityReportService = fileSecurityReportService;
+        this.snapshotCacheTtlSeconds = osvProperties != null ? Math.max(0L, osvProperties.cacheTtlSeconds()) : 0L;
     }
 
     public RepositoryInspectResponse inspectRepository(String repositoryUrl) {
@@ -149,6 +192,14 @@ public class GitHubRepositoryInspectService {
                     HttpStatus.UNPROCESSABLE_ENTITY,
                     "Repository commit could not be resolved."
             );
+        }
+
+        String cacheKey = buildSnapshotCacheKey(canonicalName, commitSha);
+        if (snapshotCacheTtlSeconds > 0L) {
+            CachedSnapshotEntry cached = snapshotCache.get(cacheKey);
+            if (cached != null && System.currentTimeMillis() < cached.expiresAtMillis()) {
+                return cached.response();
+            }
         }
 
         JsonNode treeNode = getJson(
@@ -249,7 +300,7 @@ public class GitHubRepositoryInspectService {
         );
 
         String shortSha = commitSha.length() >= 7 ? commitSha.substring(0, 7) : commitSha;
-        return new RepositoryInspectResponse(
+        RepositoryInspectResponse response = new RepositoryInspectResponse(
                 canonicalName,
                 defaultBranch,
                 commitSha,
@@ -267,9 +318,28 @@ public class GitHubRepositoryInspectService {
                 securityDashboard,
                 fileSecurityReport
         );
+        if (snapshotCacheTtlSeconds > 0L) {
+            snapshotCache.put(
+                    cacheKey,
+                    new CachedSnapshotEntry(response, System.currentTimeMillis() + snapshotCacheTtlSeconds * 1000L)
+            );
+        }
+        return response;
     }
 
     private boolean readEligibleFiles(
+            OwnerRepo ownerRepo,
+            String commitSha,
+            List<RepositoryFileEntry> files,
+            Map<String, String> fileContents
+    ) {
+        if (properties.readConcurrency() <= 1) {
+            return readEligibleFilesSequential(ownerRepo, commitSha, files, fileContents);
+        }
+        return readEligibleFilesConcurrent(ownerRepo, commitSha, files, fileContents, properties.readConcurrency());
+    }
+
+    private boolean readEligibleFilesSequential(
             OwnerRepo ownerRepo,
             String commitSha,
             List<RepositoryFileEntry> files,
@@ -293,9 +363,7 @@ public class GitHubRepositoryInspectService {
                 incomplete = true;
                 break;
             }
-            long maxBytes = file.path().toLowerCase(Locale.ROOT).endsWith("package-lock.json")
-                    ? MAX_LOCKFILE_BYTES
-                    : MAX_SINGLE_FILE_BYTES;
+            long maxBytes = maxBytesForFile(file.path());
             if (file.size() != null && file.size() > maxBytes) {
                 incomplete = true;
                 continue;
@@ -320,6 +388,108 @@ public class GitHubRepositoryInspectService {
 
         return incomplete;
     }
+
+    private boolean readEligibleFilesConcurrent(
+            OwnerRepo ownerRepo,
+            String commitSha,
+            List<RepositoryFileEntry> files,
+            Map<String, String> fileContents,
+            int readConcurrency
+    ) {
+        boolean incomplete = false;
+        List<RepositoryFileEntry> candidates = new ArrayList<>();
+        for (RepositoryFileEntry file : files) {
+            boolean eligibleSourceOrManifest = metricsAnalyzer.isEligibleForContentRead(file.path());
+            boolean supportedDependencyManifest = dependencyAnalyzer.isSupportedManifest(file.path());
+            boolean supportedSecurityConfig = securityCodeScanner.isSupportedConfigOrEnvFile(file.path());
+            if (!eligibleSourceOrManifest && !supportedDependencyManifest && !supportedSecurityConfig) {
+                continue;
+            }
+            long maxBytes = maxBytesForFile(file.path());
+            if (file.size() != null && file.size() > maxBytes) {
+                incomplete = true;
+                continue;
+            }
+            if (candidates.size() >= MAX_FILES_TO_READ) {
+                incomplete = true;
+                break;
+            }
+            candidates.add(file);
+        }
+
+        if (candidates.isEmpty()) {
+            return incomplete;
+        }
+
+        int poolSize = Math.min(Math.max(1, readConcurrency), Math.min(6, candidates.size()));
+        long deadlineMs = System.currentTimeMillis() + MAX_ANALYSIS_DURATION_MS;
+        ExecutorService executor = Executors.newFixedThreadPool(poolSize);
+        try {
+            List<Future<String>> futures = new ArrayList<>(candidates.size());
+            for (RepositoryFileEntry candidate : candidates) {
+                Callable<String> task = () -> fetchRawFileContent(ownerRepo, commitSha, candidate.path());
+                futures.add(executor.submit(task));
+            }
+
+            int filesRead = 0;
+            long totalBytesRead = 0L;
+            for (int i = 0; i < candidates.size(); i++) {
+                RepositoryFileEntry candidate = candidates.get(i);
+                long remainingMs = deadlineMs - System.currentTimeMillis();
+                if (remainingMs <= 0 || filesRead >= MAX_FILES_TO_READ || totalBytesRead >= MAX_TOTAL_BYTES) {
+                    incomplete = true;
+                    break;
+                }
+                String content;
+                try {
+                    content = futures.get(i).get(remainingMs, TimeUnit.MILLISECONDS);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    incomplete = true;
+                    break;
+                } catch (ExecutionException | TimeoutException ex) {
+                    incomplete = true;
+                    continue;
+                }
+
+                if (content == null) {
+                    incomplete = true;
+                    continue;
+                }
+
+                long maxBytes = maxBytesForFile(candidate.path());
+                long byteLen = content.getBytes(StandardCharsets.UTF_8).length;
+                if (byteLen > maxBytes || totalBytesRead + byteLen > MAX_TOTAL_BYTES) {
+                    incomplete = true;
+                    continue;
+                }
+
+                fileContents.put(candidate.path(), content);
+                filesRead++;
+                totalBytesRead += byteLen;
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+
+        return incomplete;
+    }
+
+    private long maxBytesForFile(String filePath) {
+        return filePath.toLowerCase(Locale.ROOT).endsWith("package-lock.json")
+                ? MAX_LOCKFILE_BYTES
+                : MAX_SINGLE_FILE_BYTES;
+    }
+
+    private String buildSnapshotCacheKey(String canonicalName, String commitSha) {
+        return canonicalName
+                + "|" + commitSha
+                + "|" + ComplexityScoringService.SCORING_VERSION
+                + "|" + SecurityDashboardService.SCORING_VERSION
+                + "|" + SecurityCodeScanner.SCANNER_VERSION;
+    }
+
+    private record CachedSnapshotEntry(RepositoryInspectResponse response, long expiresAtMillis) {}
 
     private String fetchRawFileContent(OwnerRepo ownerRepo, String commitSha, String filePath) {
         if (filePath.contains("?") || filePath.contains("#") || filePath.contains("..")) {

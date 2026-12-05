@@ -1,10 +1,18 @@
-export type ToolkitRoute = '/' | '/analyzer' | '/compare' | '/bug-assistant'
+export type ToolkitRoute =
+  | '/'
+  | '/analyzer'
+  | '/security'
+  | '/compare'
+  | '/bug-assistant'
+  | '/reports'
 
 const KNOWN_ROUTES: ReadonlySet<string> = new Set<ToolkitRoute>([
   '/',
   '/analyzer',
+  '/security',
   '/compare',
   '/bug-assistant',
+  '/reports',
 ])
 
 export function normalizeRoute(pathname: string): ToolkitRoute {

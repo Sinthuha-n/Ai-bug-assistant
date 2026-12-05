@@ -4,8 +4,11 @@ import { AnalyzerPage } from './components/AnalyzerPage'
 import { BugAssistantPage, type BugAssistantProps } from './components/BugAssistantPage'
 import { ComparePage, type CompareSlot } from './components/ComparePage'
 import { HomePage } from './components/HomePage'
-import { normalizeRoute, type ToolkitRoute } from './router'
+import { ReportsPage } from './components/ReportsPage'
+import { SecurityPage } from './components/SecurityPage'
+import { DevToolkitLogo } from './components/VisualPrimitives'
 import type { ReportFormat, ReportType } from './reportExport'
+import { normalizeRoute, type ToolkitRoute } from './router'
 import { SAMPLE_SECURITY_EXPLANATIONS, SAMPLE_SECURITY_TICKETS } from './sampleAnalysis'
 import { SAMPLE_COMPARISON_SNAPSHOTS, SAMPLE_SECURITY_TREND_SNAPSHOTS } from './sampleComparison'
 import type {
@@ -18,8 +21,10 @@ import type {
 const NAV_ITEMS: Array<{ route: ToolkitRoute; label: string }> = [
   { route: '/', label: 'Home' },
   { route: '/analyzer', label: 'Analyzer' },
+  { route: '/security', label: 'Security' },
   { route: '/compare', label: 'Compare' },
   { route: '/bug-assistant', label: 'Bug Assistant' },
+  { route: '/reports', label: 'Reports' },
 ]
 
 export interface AppProps extends BugAssistantProps {
@@ -356,18 +361,16 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
     URL.revokeObjectURL(url)
   }
 
-  async function handleAnalyzeRepository() {
+  async function handleAnalyzeRepository(redirectTarget: ToolkitRoute = '/analyzer') {
     if (isDemoMode || isInspecting || !repoUrl.trim()) {
       return
     }
-
     setIsInspecting(true)
     setInspectError(null)
-
     try {
       const data = await fetchRepositorySnapshot(repoUrl.trim())
       setInspectedRepo(data)
-      navigate('/analyzer')
+      navigate(redirectTarget)
     } catch (err) {
       setInspectError(
         err instanceof Error ? err.message : 'Unable to inspect repository. Please try again.',
@@ -504,7 +507,7 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
             className="brand"
             onClick={(event) => handleNavClick(event, '/')}
           >
-            <span className="brand-mark" aria-hidden="true">◆</span>
+            <DevToolkitLogo />
             <span>Dev Toolkit</span>
           </a>
 
@@ -573,11 +576,38 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
           <AnalyzerPage
             inspectedRepo={inspectedRepo}
             isLoading={isInspecting}
+            isDemoMode={isDemoMode}
+            repoUrl={repoUrl}
+            inspectError={inspectError}
+            onRepoUrlChange={(value) => {
+              setRepoUrl(value)
+              setInspectError(null)
+            }}
+            onAnalyzeRepo={() => void handleAnalyzeRepository('/analyzer')}
             onShowSample={() => setInspectedRepo(null)}
             onAddToCompare={inspectedRepo ? handleUseAnalyzerSnapshot : undefined}
             onExplainFinding={handleExplainSecurityFinding}
             onGenerateTicket={handleGenerateSecurityTicket}
             onExportLiveReport={handleExportLiveReport}
+            onNavigate={navigate}
+          />
+        )}
+        {route === '/security' && (
+          <SecurityPage
+            inspectedRepo={inspectedRepo}
+            isLoading={isInspecting}
+            isDemoMode={isDemoMode}
+            repoUrl={repoUrl}
+            inspectError={inspectError}
+            onRepoUrlChange={(value) => {
+              setRepoUrl(value)
+              setInspectError(null)
+            }}
+            onAnalyzeRepo={() => void handleAnalyzeRepository('/security')}
+            onShowSample={() => setInspectedRepo(null)}
+            onExplainFinding={handleExplainSecurityFinding}
+            onGenerateTicket={handleGenerateSecurityTicket}
+            onNavigate={navigate}
           />
         )}
         {route === '/compare' && (
@@ -601,6 +631,19 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
           <BugAssistantPage
             {...bugAssistantProps}
             initialSecurityTicket={securityTicketDraft}
+          />
+        )}
+        {route === '/reports' && (
+          <ReportsPage
+            inspectedRepo={inspectedRepo}
+            compareSlots={compareSlots}
+            baselineId={baselineId}
+            onExportLiveReport={
+              inspectedRepo
+                ? (_snapshot, reportType, format) => handleExportLiveReport(reportType, format)
+                : undefined
+            }
+            onNavigate={navigate}
           />
         )}
       </main>
