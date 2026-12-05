@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
-import type { SecurityDashboardResult } from '../types'
+import type { FileSecurityReportResult, SecurityDashboardResult } from '../types'
+import { AffectedFilesTab } from './AffectedFilesTab'
 
 interface SecurityDashboardSectionProps {
   dashboard: SecurityDashboardResult
+  fileReport?: FileSecurityReportResult | null
   label: string
 }
 
@@ -68,7 +70,12 @@ function riskLevelBadgeClass(riskLevel: string): string {
   }
 }
 
-export function SecurityDashboardSection({ dashboard, label }: SecurityDashboardSectionProps) {
+export function SecurityDashboardSection({
+  dashboard,
+  fileReport,
+  label,
+}: SecurityDashboardSectionProps) {
+  const [activeTab, setActiveTab] = useState<'overview' | 'affected-files'>('overview')
   const [selectedSeverity, setSelectedSeverity] = useState<string>('ALL')
   const [expandedPriorityKeys, setExpandedPriorityKeys] = useState<Record<string, boolean>>({})
 
@@ -117,6 +124,36 @@ export function SecurityDashboardSection({ dashboard, label }: SecurityDashboard
           )}
         </div>
       </div>
+
+      <div className="dashboard-tabs" role="tablist" aria-label="Security dashboard views">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'overview'}
+          className={`dashboard-tab ${activeTab === 'overview' ? 'dashboard-tab-active' : ''}`}
+          onClick={() => setActiveTab('overview')}
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'affected-files'}
+          className={`dashboard-tab ${activeTab === 'affected-files' ? 'dashboard-tab-active' : ''}`}
+          onClick={() => setActiveTab('affected-files')}
+        >
+          Affected Files ({fileReport?.totalAffectedFiles ?? 0})
+        </button>
+      </div>
+
+      {activeTab === 'affected-files' ? (
+        fileReport ? (
+          <AffectedFilesTab report={fileReport} />
+        ) : (
+          <p className="empty-questions">No file-level security report available for this snapshot.</p>
+        )
+      ) : (
+        <>
 
       <div className="security-kpi-grid">
         <div className="security-score-card">
@@ -307,6 +344,8 @@ export function SecurityDashboardSection({ dashboard, label }: SecurityDashboard
           )}
         </div>
       </div>
+        </>
+      )}
     </section>
   )
 }

@@ -1405,4 +1405,57 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     expect(dashboard.textContent).toContain('Unavailable')
     expect(dashboard.textContent).toContain('No priority security findings detected.')
   })
+
+  it('switches to Affected Files tab in demo mode, navigates file tree, filters, and sorts', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    window.history.replaceState(null, '', '/analyzer')
+    render(<App isDemoMode={true} />)
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const dashboard = screen.getByLabelText('Security dashboard')
+    fireEvent.click(within(dashboard).getByRole('tab', { name: /Affected Files \(3\)/i }))
+
+    const affectedSection = within(dashboard).getByLabelText('Affected files report')
+    const treePanel = within(affectedSection).getByLabelText('Repository file tree')
+    expect(treePanel.textContent).toContain('frontend/')
+    expect(treePanel.textContent).toContain('package-lock.json')
+    expect(treePanel.textContent).toContain('SampleLegacyDao.java')
+
+    const detailPanel = within(affectedSection).getByLabelText('Selected file findings')
+    expect(detailPanel.textContent).toContain('GHSA-jf85-cpcp-j695')
+    expect(detailPanel.textContent).toContain('Upgrade lodash to fixed version(s): 4.17.21.')
+    const githubLink = within(detailPanel).getByRole('link', { name: 'View on GitHub' }) as HTMLAnchorElement
+    expect(githubLink.href).toContain('https://github.com/Sinthuha-n/ai-bug-assistant/blob/main/frontend/package-lock.json')
+
+    // Select SampleLegacyDao.java in tree
+    fireEvent.click(within(treePanel).getByRole('button', { name: /SampleLegacyDao\.java/i }))
+    expect(detailPanel.textContent).toContain('SEC-SQLI-001')
+    expect(detailPanel.textContent).toContain('Line 28')
+
+    // Filter by Source code only
+    fireEvent.change(within(affectedSection).getByLabelText('Filter affected files by finding type'), {
+      target: { value: 'SOURCE_CODE' },
+    })
+    expect(treePanel.textContent).not.toContain('package-lock.json')
+    expect(treePanel.textContent).toContain('SampleLegacyDao.java')
+
+    // Reset filter and search by file path
+    fireEvent.change(within(affectedSection).getByLabelText('Filter affected files by finding type'), {
+      target: { value: 'ALL' },
+    })
+    fireEvent.change(within(affectedSection).getByLabelText('Search affected file paths'), {
+      target: { value: 'SamplePreview' },
+    })
+    expect(treePanel.textContent).toContain('SamplePreview.tsx')
+    expect(treePanel.textContent).not.toContain('SampleLegacyDao.java')
+
+    // Clear search and sort by Finding count
+    fireEvent.change(within(affectedSection).getByLabelText('Search affected file paths'), {
+      target: { value: '' },
+    })
+    fireEvent.change(within(affectedSection).getByLabelText('Sort affected files'), {
+      target: { value: 'COUNT' },
+    })
+    expect(treePanel.textContent).toContain('package-lock.json')
+  })
 })

@@ -248,6 +248,45 @@ export interface SecurityDashboardResult {
   priorityFindings: PrioritySecurityFinding[];
 }
 
+export interface FileFindingEntry {
+  findingType: string;
+  id: string;
+  category: string;
+  severity: string;
+  confidence: string;
+  startLine: number | null;
+  endLine: number | null;
+  githubLineUrl: string | null;
+  packageName: string | null;
+  affectedVersion: string | null;
+  fixedVersions: string[];
+  aliases: string[];
+  references: string[];
+  description: string;
+  sanitizedEvidence: string;
+  remediation: string;
+}
+
+export interface FileSecurityEntry {
+  filePath: string;
+  findingCount: number;
+  highestSeverity: string;
+  categories: string[];
+  githubUrl: string | null;
+  dependencyFindingsCount: number;
+  sourceFindingsCount: number;
+  findings: FileFindingEntry[];
+}
+
+export interface FileSecurityReportResult {
+  status: string;
+  note: string;
+  commitSha: string;
+  totalAffectedFiles: number;
+  totalFindings: number;
+  files: FileSecurityEntry[];
+}
+
 export interface RepositoryInspectResponse {
   repository: string;
   defaultBranch: string;
@@ -264,4 +303,5 @@ export interface RepositoryInspectResponse {
   vulnerabilities?: VulnerabilityAnalysisResult | null;
   securityScan?: SecurityScanResult | null;
   securityDashboard?: SecurityDashboardResult | null;
+  fileSecurityReport?: FileSecurityReportResult | null;
 }

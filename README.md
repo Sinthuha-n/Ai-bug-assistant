@@ -197,6 +197,13 @@ Combines confirmed OSV dependency advisories and heuristic source code findings 
   - If `scannedPackages == 0` (no dependencies, all unresolved, or OSV unavailable), the score is `UNAVAILABLE`.
   - If dependency scan coverage is `< 100%` or the scan status is `PARTIAL`, the score is marked **Provisional** and an incomplete scan is never presented as a complete clean scan.
 
+### File-Level Vulnerability Report
+
+Groups confirmed dependency advisories and heuristic source-code findings by repository-relative file path under the Security Dashboard's **Affected Files** tab:
+
+- **Interactive File Tree:** Displays affected folders and files with highest-severity indicators and finding counts, plus search, severity/category/type filters, and sorting by highest severity or finding count.
+- **Finding Details & GitHub Links:** Distinguishes dependency manifest references (`DEPENDENCY`) from exact-line source findings (`SOURCE_CODE`), preserves sanitized evidence, fixed versions, advisory links, and remediation guidance, and generates **View on GitHub** links pinned to the analyzed `commitSha`.
+
 ### Importing Issues
 
 Send a JSON payload with `projectId`, `issueId`, `title`, `description`, and optional `url`. Repeated imports update existing rows instead of creating duplicates:
