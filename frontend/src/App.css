@@ -1690,3 +1690,136 @@ pre,
   font-size: 0.85rem;
   color: #374151;
 }
+
+/* Security Dashboard */
+.security-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.875rem;
+}
+
+.security-score-card {
+  padding: 0.7rem 0.85rem;
+  background-color: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.security-dashboard-split {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 1rem;
+}
+
+.severity-chart-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.severity-chart-row {
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.65rem;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.severity-chart-row:hover {
+  border-color: #c4b5fd;
+  background-color: #faf9ff;
+}
+
+.severity-chart-row-selected {
+  border-color: #5b21b6;
+  background-color: #f5f3ff;
+}
+
+.severity-chart-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.severity-chart-counts {
+  font-size: 0.8rem;
+  color: #4b5563;
+}
+
+.sev-bar-critical {
+  background-color: #dc2626;
+}
+
+.sev-bar-high {
+  background-color: #ea580c;
+}
+
+.sev-bar-medium {
+  background-color: #d97706;
+}
+
+.sev-bar-low {
+  background-color: #2563eb;
+}
+
+.sev-bar-unknown {
+  background-color: #6b7280;
+}
+
+.priority-findings-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.priority-finding-item {
+  padding: 0.65rem 0.75rem;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+}
+
+.priority-finding-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.priority-finding-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+.priority-finding-evidence {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #e5e7eb;
+  font-size: 0.825rem;
+  color: #374151;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+@media (max-width: 768px) {
+  .security-dashboard-split {
+    grid-template-columns: 1fr;
+  }
+}

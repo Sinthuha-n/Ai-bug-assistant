@@ -16,6 +16,7 @@ public record RepositoryInspectResponse(
         CodeAnalysisResult codeAnalysis,
         DependencyAnalysisResult dependencies,
         VulnerabilityAnalysisResult vulnerabilities,
-        SecurityScanResult securityScan
+        SecurityScanResult securityScan,
+        SecurityDashboardResult securityDashboard
 ) {
 }

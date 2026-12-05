@@ -50,6 +50,7 @@ class RepositoryControllerTest {
                         null,
                         null,
                         null,
+                        null,
                         null
                 ));
 
@@ -75,6 +76,7 @@ class RepositoryControllerTest {
                         null,
                         List.of(new RepositoryFileEntry("README.md", 512L)),
                         List.of(),
+                        null,
                         null,
                         null,
                         null,

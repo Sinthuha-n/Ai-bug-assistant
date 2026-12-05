@@ -217,6 +217,37 @@ export interface SecurityScanResult {
   findings: SecurityFinding[];
 }
 
+export interface PrioritySecurityFinding {
+  id: string;
+  sourceType: string;
+  title: string;
+  severity: string;
+  confidence: string;
+  target: string;
+  evidencePaths: string[];
+  evidenceSummary: string;
+}
+
+export interface SecurityDashboardResult {
+  scoringVersion: string;
+  commitSha: string;
+  scannedAt: string;
+  scoreStatus: string;
+  provisional: boolean;
+  dependencyRiskScore: number | null;
+  riskLevel: string;
+  summary: string;
+  vulnerableDependencyPercent: number | null;
+  dependencyScanCoveragePercent: number;
+  sourceScanCoveragePercent: number;
+  dependencyScanStatus: string;
+  sourceScanStatus: string;
+  dependencySeverityCounts: Record<string, number>;
+  sourceSeverityCounts: Record<string, number>;
+  combinedSeverityCounts: Record<string, number>;
+  priorityFindings: PrioritySecurityFinding[];
+}
+
 export interface RepositoryInspectResponse {
   repository: string;
   defaultBranch: string;
@@ -232,4 +263,5 @@ export interface RepositoryInspectResponse {
   dependencies?: DependencyAnalysisResult | null;
   vulnerabilities?: VulnerabilityAnalysisResult | null;
   securityScan?: SecurityScanResult | null;
+  securityDashboard?: SecurityDashboardResult | null;
 }

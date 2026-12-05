@@ -1319,4 +1319,90 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     const link = within(secSection).getByRole('link', { name: /View on GitHub/i }) as HTMLAnchorElement
     expect(link.href).toBe('https://github.com/octocat/secure-check/blob/1234567890abcdef/src/api.ts#L12')
   })
+
+  it('displays sample security dashboard with risk score, coverage, severity chart filters, and inspectable evidence', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    window.history.replaceState(null, '', '/analyzer')
+    render(<App isDemoMode={true} />)
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const dashboard = screen.getByLabelText('Security dashboard')
+    expect(dashboard.textContent).toContain('Sample security dashboard')
+    expect(dashboard.textContent).toContain('34')
+    expect(dashboard.textContent).toContain('Moderate risk')
+    expect(dashboard.textContent).toContain('Provisional')
+    expect(dashboard.textContent).toContain('40%')
+    expect(dashboard.textContent).toContain('83%')
+    expect(dashboard.textContent).toContain('100%')
+
+    // Inspect evidence on the first priority finding
+    const inspectButtons = within(dashboard).getAllByRole('button', { name: 'Inspect evidence' })
+    fireEvent.click(inspectButtons[0])
+    expect(dashboard.textContent).toContain('Aliases: CVE-2021-23337')
+    expect(dashboard.textContent).toContain('frontend/package-lock.json')
+
+    // Click Medium severity bar in Severity Distribution chart to filter Priority Findings
+    const chart = within(dashboard).getByLabelText('Severity distribution chart')
+    const mediumBar = within(chart).getByRole('button', { name: /Medium/i })
+    fireEvent.click(mediumBar)
+
+    const priorityList = within(dashboard).getByLabelText('Priority findings')
+    expect(priorityList.textContent).toContain('GHSA-93q8-gq69-wqmw')
+    expect(priorityList.textContent).not.toContain('GHSA-jf85-cpcp-j695')
+
+    // Clear filter
+    fireEvent.click(within(chart).getByRole('button', { name: /Clear filter/i }))
+    expect(priorityList.textContent).toContain('GHSA-jf85-cpcp-j695')
+  })
+
+  it('renders unavailable risk score when live security dashboard has insufficient scan evidence', async () => {
+    const livePayload = {
+      repository: 'octocat/no-deps',
+      defaultBranch: 'main',
+      commitSha: '9999999abcdef123',
+      shortSha: '9999999',
+      totalFilesReturned: 1,
+      truncated: false,
+      truncationNotice: null,
+      files: [{ path: 'README.md', size: 50 }],
+      metrics: [],
+      securityDashboard: {
+        scoringVersion: 'sec-v1.0.0',
+        commitSha: '9999999abcdef123',
+        scannedAt: '2026-12-05T12:00:00Z',
+        scoreStatus: 'UNAVAILABLE',
+        provisional: false,
+        dependencyRiskScore: null,
+        riskLevel: 'UNAVAILABLE',
+        summary: 'Dependency risk score is unavailable because no dependencies could be scanned.',
+        vulnerableDependencyPercent: null,
+        dependencyScanCoveragePercent: 0,
+        sourceScanCoveragePercent: 0,
+        dependencyScanStatus: 'NOT_MEASURED',
+        sourceScanStatus: 'NOT_MEASURED',
+        dependencySeverityCounts: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, UNKNOWN: 0 },
+        sourceSeverityCounts: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, UNKNOWN: 0 },
+        combinedSeverityCounts: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, UNKNOWN: 0 },
+        priorityFindings: [],
+      },
+    }
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify(livePayload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    render(<App initialRoute="/" />)
+    fireEvent.change(screen.getByLabelText('GitHub repository URL'), {
+      target: { value: 'https://github.com/octocat/no-deps' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    const dashboard = await screen.findByLabelText('Security dashboard')
+    expect(dashboard.textContent).toContain('Risk unavailable')
+    expect(dashboard.textContent).toContain('Unavailable')
+    expect(dashboard.textContent).toContain('No priority security findings detected.')
+  })
 })
