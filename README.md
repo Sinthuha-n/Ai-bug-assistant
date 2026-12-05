@@ -178,7 +178,24 @@ Performs static, rule-based security scanning on **Java**, **TypeScript/TSX**, *
   - `SEC-DEBUG-001`: Debug/stacktrace settings enabled in non-dev/production configuration files.
   - `SEC-CRYPTO-001`: Weak cryptographic algorithms (`MD5`, `SHA-1`, `DES`, `RC4`, `AES/ECB`).
   - `SEC-XSS-001`: Potentially unsafe HTML rendering (`dangerouslySetInnerHTML`, `innerHTML`, `document.write`, `eval`).
-- **Safety & Limitations:** Sensitive values are masked before returning findings, comments and test/fixture paths are excluded, and common placeholders (`${...}`, `your-api-key`, `changeme`, etc.) are ignored. All findings are heuristic and require human review; unsupported languages (e.g., Python, Go, Ruby) and skipped/unparsed files are reported separately.
+- **Safety & Limitations:** Sensitive values are masked before returning findings, comments and test/fixture paths are excluded, and common placeholders (`${...}`, `your-api-key`, `changeme`, `.env.example`) are ignored. All findings are heuristic and require human review; unsupported languages (e.g., Python, Go, Ruby) and skipped/unparsed files are reported separately.
+
+### Security Dashboard & Dependency Risk Score (`sec-v1.0.0`)
+
+Combines confirmed OSV dependency advisories and heuristic source code findings into a unified Security Dashboard at the inspected `commitSha`:
+
+- **Confirmed vs. Heuristic Separation:** Confirmed OSV advisories (`ADVISORY`) and heuristic source findings (`HEURISTIC`) are counted and labelled separately. Only confirmed dependency advisories contribute to the Dependency Risk Score.
+- **Vulnerable Dependency Percentage:** `unique affected scanned dependencies / successfully scanned unique dependencies × 100` (rounded to 1 decimal place; `null` when 0 dependencies are scanned).
+- **Coverage Metrics:** Dependency scan coverage (`scannedPackages / totalDependencies`) and source file scan coverage (`scannedFiles / totalEligibleFiles`) are tracked and displayed independently.
+- **Dependency Risk Score Formula (`0–100`, higher = greater observed risk):**
+  - **Severity weights (per unique advisory ID — never double-counted):** `Critical = 25`, `High = 15`, `Medium = 7`, `Low = 2`, `Unknown = 3`.
+  - **Severity component (0–70):** `min(70, sum of unique advisory weights)`.
+  - **Breadth component (0–30):** `(unique affected scanned dependencies / successfully scanned dependencies) × 30`.
+  - **Total score:** `min(100, round(severityComponent + breadthComponent))`.
+- **Risk-Level Thresholds:** `0–19` **Low**, `20–49` **Moderate**, `50–74` **High**, `75–100` **Critical**.
+- **Provisional & Unavailable Rules:**
+  - If `scannedPackages == 0` (no dependencies, all unresolved, or OSV unavailable), the score is `UNAVAILABLE`.
+  - If dependency scan coverage is `< 100%` or the scan status is `PARTIAL`, the score is marked **Provisional** and an incomplete scan is never presented as a complete clean scan.
 
 ### Importing Issues
 

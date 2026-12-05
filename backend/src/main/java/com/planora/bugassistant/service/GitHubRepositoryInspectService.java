@@ -10,6 +10,7 @@ import com.planora.bugassistant.dto.DependencyAnalysisResult;
 import com.planora.bugassistant.dto.RepositoryFileEntry;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
 import com.planora.bugassistant.dto.RepositoryMetric;
+import com.planora.bugassistant.dto.SecurityDashboardResult;
 import com.planora.bugassistant.dto.SecurityScanResult;
 import com.planora.bugassistant.dto.VulnerabilityAnalysisResult;
 import com.planora.bugassistant.exception.DraftGenerationException;
@@ -69,6 +70,7 @@ public class GitHubRepositoryInspectService {
     private final DependencyAnalyzer dependencyAnalyzer;
     private final VulnerabilityScannerService vulnerabilityScannerService;
     private final SecurityCodeScanner securityCodeScanner;
+    private final SecurityDashboardService securityDashboardService;
 
     public GitHubRepositoryInspectService(
             RestClient githubRestClient,
@@ -79,7 +81,8 @@ public class GitHubRepositoryInspectService {
             DeepCodeAnalyzer deepCodeAnalyzer,
             DependencyAnalyzer dependencyAnalyzer,
             VulnerabilityScannerService vulnerabilityScannerService,
-            SecurityCodeScanner securityCodeScanner
+            SecurityCodeScanner securityCodeScanner,
+            SecurityDashboardService securityDashboardService
     ) {
         this.githubRestClient = githubRestClient;
         this.properties = properties;
@@ -90,6 +93,7 @@ public class GitHubRepositoryInspectService {
         this.dependencyAnalyzer = dependencyAnalyzer;
         this.vulnerabilityScannerService = vulnerabilityScannerService;
         this.securityCodeScanner = securityCodeScanner;
+        this.securityDashboardService = securityDashboardService;
     }
 
     public RepositoryInspectResponse inspectRepository(String repositoryUrl) {
@@ -205,6 +209,11 @@ public class GitHubRepositoryInspectService {
                 contentReadsIncomplete,
                 metricsAnalyzer
         );
+        SecurityDashboardResult securityDashboard = securityDashboardService.summarize(
+                commitSha,
+                vulnerabilities,
+                securityScan
+        );
 
         String shortSha = commitSha.length() >= 7 ? commitSha.substring(0, 7) : commitSha;
         return new RepositoryInspectResponse(
@@ -221,7 +230,8 @@ public class GitHubRepositoryInspectService {
                 codeAnalysis,
                 dependencies,
                 vulnerabilities,
-                securityScan
+                securityScan,
+                securityDashboard
         );
     }
 

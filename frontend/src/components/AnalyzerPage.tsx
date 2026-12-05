@@ -3,11 +3,13 @@ import {
   SAMPLE_ANALYSIS,
   SAMPLE_CODE_ANALYSIS,
   SAMPLE_DEPENDENCIES,
+  SAMPLE_SECURITY_DASHBOARD,
   SAMPLE_SECURITY_SCAN,
   SAMPLE_VULNERABILITIES,
 } from '../sampleAnalysis'
 import type { CodeAnalysisResult, MetricStatus, RepositoryInspectResponse } from '../types'
 import { DependenciesSection } from './DependenciesSection'
+import { SecurityDashboardSection } from './SecurityDashboardSection'
 import { SourceSecuritySection } from './SourceSecuritySection'
 import { VulnerabilitiesSection } from './VulnerabilitiesSection'
 
@@ -462,6 +464,13 @@ export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, o
           />
         )}
 
+        {inspectedRepo.securityDashboard && (
+          <SecurityDashboardSection
+            dashboard={inspectedRepo.securityDashboard}
+            label={`Commit ${inspectedRepo.shortSha}`}
+          />
+        )}
+
         {inspectedRepo.dependencies && (
           <DependenciesSection
             analysis={inspectedRepo.dependencies}
@@ -640,6 +649,11 @@ export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, o
       <CodeAnalysisSection
         analysis={SAMPLE_CODE_ANALYSIS}
         label="Sample code analysis"
+      />
+
+      <SecurityDashboardSection
+        dashboard={SAMPLE_SECURITY_DASHBOARD}
+        label="Sample security dashboard"
       />
 
       <DependenciesSection

@@ -35,6 +35,7 @@ class GitHubRepositoryInspectServiceTest {
     private final DeepCodeAnalyzer deepCodeAnalyzer = new DeepCodeAnalyzer();
     private final DependencyAnalyzer dependencyAnalyzer = new DependencyAnalyzer(objectMapper);
     private final SecurityCodeScanner securityCodeScanner = new SecurityCodeScanner();
+    private final SecurityDashboardService securityDashboardService = new SecurityDashboardService();
     private final VulnerabilityScannerService disabledVulnerabilityScanner = new VulnerabilityScannerService(
             RestClient.builder().baseUrl("https://api.osv.dev").build(),
             new OsvProperties("https://api.osv.dev", 15, false),
@@ -51,7 +52,8 @@ class GitHubRepositoryInspectServiceTest {
                 deepCodeAnalyzer,
                 dependencyAnalyzer,
                 disabledVulnerabilityScanner,
-                securityCodeScanner
+                securityCodeScanner,
+                securityDashboardService
         );
     }
 

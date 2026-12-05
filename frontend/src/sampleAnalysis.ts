@@ -1,6 +1,7 @@
 import type {
   CodeAnalysisResult,
   DependencyAnalysisResult,
+  SecurityDashboardResult,
   SecurityScanResult,
   VulnerabilityAnalysisResult,
 } from './types'
@@ -496,6 +497,88 @@ export const SAMPLE_SECURITY_SCAN: SecurityScanResult = {
         'Sample finding: Potential cross-site scripting (XSS) sink via unescaped HTML injection; heuristic finding requiring review.',
       remediation:
         'Render text with React JSX escaping or sanitize HTML with DOMPurify before inserting into the DOM.',
+    },
+  ],
+}
+
+export const SAMPLE_SECURITY_DASHBOARD: SecurityDashboardResult = {
+  scoringVersion: 'sec-v1.0.0',
+  commitSha: 'sample',
+  scannedAt: '2026-12-05T12:00:00Z',
+  scoreStatus: 'PARTIAL',
+  provisional: true,
+  dependencyRiskScore: 34,
+  riskLevel: 'Moderate',
+  summary:
+    'Sample Provisional Dependency Risk Score: 34/100 (Moderate) with 83% dependency coverage — incomplete scan cannot be treated as clean. Source code security coverage: 100%.',
+  vulnerableDependencyPercent: 40.0,
+  dependencyScanCoveragePercent: 83,
+  sourceScanCoveragePercent: 100,
+  dependencyScanStatus: 'PARTIAL',
+  sourceScanStatus: 'MEASURED',
+  dependencySeverityCounts: {
+    CRITICAL: 0,
+    HIGH: 1,
+    MEDIUM: 1,
+    LOW: 0,
+    UNKNOWN: 0,
+  },
+  sourceSeverityCounts: {
+    CRITICAL: 0,
+    HIGH: 1,
+    MEDIUM: 1,
+    LOW: 0,
+    UNKNOWN: 0,
+  },
+  combinedSeverityCounts: {
+    CRITICAL: 0,
+    HIGH: 2,
+    MEDIUM: 2,
+    LOW: 0,
+    UNKNOWN: 0,
+  },
+  priorityFindings: [
+    {
+      id: 'GHSA-jf85-cpcp-j695',
+      sourceType: 'ADVISORY',
+      title: 'Sample finding: Command Injection in lodash template utility',
+      severity: 'HIGH',
+      confidence: 'CONFIRMED',
+      target: 'lodash@4.17.20',
+      evidencePaths: ['frontend/package-lock.json'],
+      evidenceSummary: 'Aliases: CVE-2021-23337 · Fixed in: 4.17.21',
+    },
+    {
+      id: 'SEC-SQLI-001',
+      sourceType: 'HEURISTIC',
+      title: 'SQL Injection',
+      severity: 'HIGH',
+      confidence: 'MEDIUM',
+      target: 'backend/src/main/java/com/planora/bugassistant/repository/SampleLegacyDao.java:L28',
+      evidencePaths: [
+        'backend/src/main/java/com/planora/bugassistant/repository/SampleLegacyDao.java',
+      ],
+      evidenceSummary: 'return "SELECT * FROM issues WHERE project_id = " + projectId;',
+    },
+    {
+      id: 'GHSA-93q8-gq69-wqmw',
+      sourceType: 'ADVISORY',
+      title: 'Sample finding: StackOverflowError in path-to-regexp',
+      severity: 'MEDIUM',
+      confidence: 'CONFIRMED',
+      target: 'path-to-regexp@0.1.7',
+      evidencePaths: ['frontend/package-lock.json'],
+      evidenceSummary: 'Aliases: CVE-2024-45296 · Fixed in: 0.1.10, 8.0.0',
+    },
+    {
+      id: 'SEC-XSS-001',
+      sourceType: 'HEURISTIC',
+      title: 'Unsafe HTML Rendering',
+      severity: 'MEDIUM',
+      confidence: 'MEDIUM',
+      target: 'frontend/src/components/SamplePreview.tsx:L14',
+      evidencePaths: ['frontend/src/components/SamplePreview.tsx'],
+      evidenceSummary: 'previewEl.innerHTML = renderedMarkdown;',
     },
   ],
 }
