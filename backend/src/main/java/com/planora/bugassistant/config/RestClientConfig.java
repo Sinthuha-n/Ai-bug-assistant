@@ -8,7 +8,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 @Configuration
-@EnableConfigurationProperties({OpenAiProperties.class, GitHubProperties.class, HostedProperties.class})
+@EnableConfigurationProperties({OpenAiProperties.class, GitHubProperties.class, HostedProperties.class, OsvProperties.class})
 public class RestClientConfig {
 
     @Bean
@@ -18,6 +18,11 @@ public class RestClientConfig {
 
     @Bean
     public RestClient githubRestClient(RestClient.Builder builder, GitHubProperties properties) {
+        return buildRestClient(builder, properties.baseUrl(), properties.timeoutSeconds(), 15);
+    }
+
+    @Bean
+    public RestClient osvRestClient(RestClient.Builder builder, OsvProperties properties) {
         return buildRestClient(builder, properties.baseUrl(), properties.timeoutSeconds(), 15);
     }
 

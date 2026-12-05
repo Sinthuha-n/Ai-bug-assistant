@@ -10,6 +10,7 @@ import com.planora.bugassistant.dto.DependencyAnalysisResult;
 import com.planora.bugassistant.dto.RepositoryFileEntry;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
 import com.planora.bugassistant.dto.RepositoryMetric;
+import com.planora.bugassistant.dto.VulnerabilityAnalysisResult;
 import com.planora.bugassistant.exception.DraftGenerationException;
 import java.net.SocketTimeoutException;
 import java.net.URI;
@@ -65,6 +66,7 @@ public class GitHubRepositoryInspectService {
     private final ComplexityScoringService scoringService;
     private final DeepCodeAnalyzer deepCodeAnalyzer;
     private final DependencyAnalyzer dependencyAnalyzer;
+    private final VulnerabilityScannerService vulnerabilityScannerService;
 
     public GitHubRepositoryInspectService(
             RestClient githubRestClient,
@@ -73,7 +75,8 @@ public class GitHubRepositoryInspectService {
             RepositoryMetricsAnalyzer metricsAnalyzer,
             ComplexityScoringService scoringService,
             DeepCodeAnalyzer deepCodeAnalyzer,
-            DependencyAnalyzer dependencyAnalyzer
+            DependencyAnalyzer dependencyAnalyzer,
+            VulnerabilityScannerService vulnerabilityScannerService
     ) {
         this.githubRestClient = githubRestClient;
         this.properties = properties;
@@ -82,6 +85,7 @@ public class GitHubRepositoryInspectService {
         this.scoringService = scoringService;
         this.deepCodeAnalyzer = deepCodeAnalyzer;
         this.dependencyAnalyzer = dependencyAnalyzer;
+        this.vulnerabilityScannerService = vulnerabilityScannerService;
     }
 
     public RepositoryInspectResponse inspectRepository(String repositoryUrl) {
@@ -185,6 +189,10 @@ public class GitHubRepositoryInspectService {
                 truncated,
                 contentReadsIncomplete
         );
+        VulnerabilityAnalysisResult vulnerabilities = vulnerabilityScannerService.scan(
+                commitSha,
+                dependencies
+        );
 
         String shortSha = commitSha.length() >= 7 ? commitSha.substring(0, 7) : commitSha;
         return new RepositoryInspectResponse(
@@ -199,7 +207,8 @@ public class GitHubRepositoryInspectService {
                 metrics,
                 complexity,
                 codeAnalysis,
-                dependencies
+                dependencies,
+                vulnerabilities
         );
     }
 

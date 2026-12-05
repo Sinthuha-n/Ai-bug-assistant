@@ -155,6 +155,42 @@ export interface DependencyAnalysisResult {
   dependencies: DependencyEntry[];
 }
 
+export interface AffectedPackageEvidence {
+  name: string;
+  ecosystem: string;
+  version: string;
+  sourceFiles: string[];
+}
+
+export interface VulnerabilityFinding {
+  advisoryId: string;
+  aliases: string[];
+  severity: string;
+  cvssScore: number | null;
+  summary: string;
+  details: string;
+  fixedVersions: string[];
+  references: string[];
+  affectedPackages: AffectedPackageEvidence[];
+}
+
+export interface VulnerabilityAnalysisResult {
+  status: string;
+  note: string;
+  scannedAt: string;
+  commitSha: string;
+  totalDependencies: number;
+  scannedPackagesCount: number;
+  cleanPackagesCount: number;
+  vulnerablePackagesCount: number;
+  notScannedCount: number;
+  scanCoveragePercent: number;
+  totalFindings: number;
+  severityCounts: Record<string, number>;
+  notScannedPackages: string[];
+  findings: VulnerabilityFinding[];
+}
+
 export interface RepositoryInspectResponse {
   repository: string;
   defaultBranch: string;
@@ -168,4 +204,5 @@ export interface RepositoryInspectResponse {
   complexity?: ComplexityScoreResult | null;
   codeAnalysis?: CodeAnalysisResult | null;
   dependencies?: DependencyAnalysisResult | null;
+  vulnerabilities?: VulnerabilityAnalysisResult | null;
 }

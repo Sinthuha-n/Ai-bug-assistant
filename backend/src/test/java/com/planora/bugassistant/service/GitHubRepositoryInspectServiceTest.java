@@ -12,6 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.planora.bugassistant.config.GitHubProperties;
+import com.planora.bugassistant.config.OsvProperties;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
 import com.planora.bugassistant.dto.RepositoryMetric;
 import com.planora.bugassistant.exception.DraftGenerationException;
@@ -33,14 +34,31 @@ class GitHubRepositoryInspectServiceTest {
     private final ComplexityScoringService scoringService = new ComplexityScoringService();
     private final DeepCodeAnalyzer deepCodeAnalyzer = new DeepCodeAnalyzer();
     private final DependencyAnalyzer dependencyAnalyzer = new DependencyAnalyzer(objectMapper);
+    private final VulnerabilityScannerService disabledVulnerabilityScanner = new VulnerabilityScannerService(
+            RestClient.builder().baseUrl("https://api.osv.dev").build(),
+            new OsvProperties("https://api.osv.dev", 15, false),
+            objectMapper
+    );
+
+    private GitHubRepositoryInspectService createService(RestClient.Builder builder, GitHubProperties properties) {
+        return new GitHubRepositoryInspectService(
+                builder.build(),
+                properties,
+                objectMapper,
+                metricsAnalyzer,
+                scoringService,
+                deepCodeAnalyzer,
+                dependencyAnalyzer,
+                disabledVulnerabilityScanner
+        );
+    }
 
     @Test
     void inspectRepository_measuresKnownCountsAtExactCommitAndExcludesGeneratedPaths() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
-        GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
+        GitHubRepositoryInspectService service = createService(builder, properties);
 
         String commitSha = "abc1234567890def";
 
@@ -191,8 +209,7 @@ class GitHubRepositoryInspectServiceTest {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
-        GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
+        GitHubRepositoryInspectService service = createService(builder, properties);
 
         server.expect(requestTo("https://api.github.com/repos/octocat/partial"))
                 .andRespond(withSuccess("{\"full_name\":\"octocat/partial\",\"default_branch\":\"main\"}", MediaType.APPLICATION_JSON));
@@ -232,8 +249,7 @@ class GitHubRepositoryInspectServiceTest {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
-        GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
+        GitHubRepositoryInspectService service = createService(builder, properties);
 
         List<String> invalidUrls = List.of(
                 "https://gitlab.com/owner/repo",
@@ -258,8 +274,7 @@ class GitHubRepositoryInspectServiceTest {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
-        GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
+        GitHubRepositoryInspectService service = createService(builder, properties);
 
         server.expect(requestTo("https://api.github.com/repos/octocat/missing"))
                 .andRespond(withResourceNotFound());
@@ -276,8 +291,7 @@ class GitHubRepositoryInspectServiceTest {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
-        GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
+        GitHubRepositoryInspectService service = createService(builder, properties);
 
         HttpHeaders rateLimitHeaders = new HttpHeaders();
         rateLimitHeaders.set("X-RateLimit-Remaining", "0");
@@ -296,8 +310,7 @@ class GitHubRepositoryInspectServiceTest {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
-        GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
+        GitHubRepositoryInspectService service = createService(builder, properties);
 
         server.expect(requestTo("https://api.github.com/repos/octocat/huge"))
                 .andRespond(withSuccess("{\"full_name\":\"octocat/huge\",\"default_branch\":\"main\"}", MediaType.APPLICATION_JSON));
@@ -320,8 +333,7 @@ class GitHubRepositoryInspectServiceTest {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.github.com");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
-        GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
+        GitHubRepositoryInspectService service = createService(builder, properties);
 
         String commitSha = "deadbeef1234567";
 

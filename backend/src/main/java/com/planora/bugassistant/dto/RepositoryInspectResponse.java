@@ -14,6 +14,7 @@ public record RepositoryInspectResponse(
         List<RepositoryMetric> metrics,
         ComplexityScoreResult complexity,
         CodeAnalysisResult codeAnalysis,
-        DependencyAnalysisResult dependencies
+        DependencyAnalysisResult dependencies,
+        VulnerabilityAnalysisResult vulnerabilities
 ) {
 }

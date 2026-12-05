@@ -1622,3 +1622,71 @@ pre,
   flex-direction: column;
   gap: 0.2rem;
 }
+
+/* Vulnerabilities section */
+.vuln-severity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.875rem;
+}
+
+.vuln-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  font-size: 0.85rem;
+  color: #4b5563;
+  margin-bottom: 0.875rem;
+}
+
+.badge-sev-critical {
+  color: #991b1b;
+  background-color: #fef2f2;
+  border-color: #fecaca;
+}
+
+.badge-sev-high {
+  color: #9a3412;
+  background-color: #fff7ed;
+  border-color: #fed7aa;
+}
+
+.badge-sev-medium {
+  color: #92400e;
+  background-color: #fffbeb;
+  border-color: #fde68a;
+}
+
+.badge-sev-low {
+  color: #1e40af;
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.vuln-detail-row td {
+  background-color: #f9fafb;
+}
+
+.vuln-detail-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.vuln-detail-summary,
+.vuln-detail-description {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #1f2937;
+}
+
+.vuln-detail-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: #374151;
+}

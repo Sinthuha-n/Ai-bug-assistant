@@ -1,10 +1,17 @@
 import { useState } from 'react'
-import { SAMPLE_ANALYSIS, SAMPLE_CODE_ANALYSIS, SAMPLE_DEPENDENCIES } from '../sampleAnalysis'
+import {
+  SAMPLE_ANALYSIS,
+  SAMPLE_CODE_ANALYSIS,
+  SAMPLE_DEPENDENCIES,
+  SAMPLE_VULNERABILITIES,
+} from '../sampleAnalysis'
 import type { CodeAnalysisResult, MetricStatus, RepositoryInspectResponse } from '../types'
 import { DependenciesSection } from './DependenciesSection'
+import { VulnerabilitiesSection } from './VulnerabilitiesSection'
 
 interface AnalyzerPageProps {
   inspectedRepo?: RepositoryInspectResponse | null
+  isLoading?: boolean
   onShowSample?: () => void
   onAddToCompare?: () => void
 }
@@ -156,11 +163,24 @@ function formatBytes(size: number | null): string {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: AnalyzerPageProps) {
+export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, onAddToCompare }: AnalyzerPageProps) {
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     SAMPLE_ANALYSIS.categories[0].id,
   )
   const [selectedLiveCategoryId, setSelectedLiveCategoryId] = useState('codebase_size')
+
+  if (isLoading) {
+    return (
+      <div className="layout">
+        <section className="card" aria-label="Analyzing repository" aria-busy="true">
+          <h1>Analyzing repository…</h1>
+          <p className="subtitle">
+            Fetching commit snapshot, parsing dependency manifests, and scanning for known vulnerabilities via OSV.
+          </p>
+        </section>
+      </div>
+    )
+  }
 
   if (inspectedRepo) {
     const complexity = inspectedRepo.complexity ?? null
@@ -447,6 +467,13 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
           />
         )}
 
+        {inspectedRepo.vulnerabilities && (
+          <VulnerabilitiesSection
+            analysis={inspectedRepo.vulnerabilities}
+            label={`Commit ${inspectedRepo.shortSha}`}
+          />
+        )}
+
         <section className="card" aria-label="Repository files">
           <h2 className="section-heading">Files ({inspectedRepo.files.length})</h2>
           {inspectedRepo.files.length > 0 ? (
@@ -608,6 +635,11 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
       <DependenciesSection
         analysis={SAMPLE_DEPENDENCIES}
         label="Sample dependencies"
+      />
+
+      <VulnerabilitiesSection
+        analysis={SAMPLE_VULNERABILITIES}
+        label="Sample vulnerabilities"
       />
     </div>
   )

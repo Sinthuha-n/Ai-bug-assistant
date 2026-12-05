@@ -1,4 +1,4 @@
-import type { CodeAnalysisResult, DependencyAnalysisResult } from './types'
+import type { CodeAnalysisResult, DependencyAnalysisResult, VulnerabilityAnalysisResult } from './types'
 
 export interface AnalysisEvidenceItem {
   label: string;
@@ -375,6 +375,73 @@ export const SAMPLE_DEPENDENCIES: DependencyAnalysisResult = {
           resolvedVersion: '3.5.16',
           relation: 'DIRECT',
           scope: 'DEV',
+        },
+      ],
+    },
+  ],
+}
+
+export const SAMPLE_VULNERABILITIES: VulnerabilityAnalysisResult = {
+  status: 'PARTIAL',
+  note: 'Sample OSV scan across 5 of 6 dependencies: 2 vulnerable (2 unique advisories), 3 with no known findings. 1 package was not scanned.',
+  scannedAt: '2026-12-05T12:00:00Z',
+  commitSha: 'sample',
+  totalDependencies: 6,
+  scannedPackagesCount: 5,
+  cleanPackagesCount: 3,
+  vulnerablePackagesCount: 2,
+  notScannedCount: 1,
+  scanCoveragePercent: 83,
+  totalFindings: 2,
+  severityCounts: {
+    CRITICAL: 0,
+    HIGH: 1,
+    MEDIUM: 1,
+    LOW: 0,
+    UNKNOWN: 0,
+  },
+  notScannedPackages: [
+    'org.springframework.boot:spring-boot-starter-web (unresolved version)',
+  ],
+  findings: [
+    {
+      advisoryId: 'GHSA-jf85-cpcp-j695',
+      aliases: ['CVE-2021-23337'],
+      severity: 'HIGH',
+      cvssScore: 7.2,
+      summary: 'Sample finding: Command Injection in lodash template utility',
+      details:
+        'Sample advisory description: Versions prior to 4.17.21 are vulnerable to Command Injection via the template function when untrusted options are passed.',
+      fixedVersions: ['4.17.21'],
+      references: [
+        'https://github.com/advisories/GHSA-jf85-cpcp-j695',
+        'https://nvd.nist.gov/vuln/detail/CVE-2021-23337',
+      ],
+      affectedPackages: [
+        {
+          name: 'lodash',
+          ecosystem: 'npm',
+          version: '4.17.20',
+          sourceFiles: ['frontend/package-lock.json'],
+        },
+      ],
+    },
+    {
+      advisoryId: 'GHSA-93q8-gq69-wqmw',
+      aliases: ['CVE-2024-45296'],
+      severity: 'MEDIUM',
+      cvssScore: 5.3,
+      summary: 'Sample finding: StackOverflowError in path-to-regexp',
+      details:
+        'Sample advisory description: Certain regular expressions generated for backtracking route patterns can trigger excessive recursion.',
+      fixedVersions: ['0.1.10', '8.0.0'],
+      references: ['https://github.com/advisories/GHSA-93q8-gq69-wqmw'],
+      affectedPackages: [
+        {
+          name: 'path-to-regexp',
+          ecosystem: 'npm',
+          version: '0.1.7',
+          sourceFiles: ['frontend/package-lock.json'],
         },
       ],
     },
