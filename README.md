@@ -165,6 +165,21 @@ Queries the public [OSV](https://osv.dev) batch API (`/v1/querybatch` and `/v1/v
   - Unsupported ecosystems and lockfiles (e.g., `yarn.lock`, `pnpm-lock.yaml`, `build.gradle`, `requirements.txt`, `go.mod`) are not scanned.
   - OSV timeouts, rate limits (`429`), or partial responses mark the scan `PARTIAL` or `UNAVAILABLE` and distinguish scanned clean packages from unscanned packages.
 
+### Source Code Security Scan
+
+Performs static, rule-based security scanning on **Java**, **TypeScript/TSX**, **JavaScript/JSX**, `.properties`, `.yml`/`.yaml`, and `.env*` files from the pinned `commitSha` without executing repository code:
+
+- **Detected Rules:**
+  - `SEC-SECRET-001`: Hardcoded API keys, passwords, and access tokens (masked in all responses).
+  - `SEC-ENV-001`: Committed `.env*` files containing non-placeholder sensitive values (excluding `.env.example`, `.env.sample`, `.env.template`).
+  - `SEC-SQLI-001`: Potential SQL injection via string concatenation or template interpolation.
+  - `SEC-TLS-001`: Insecure TLS certificate validation (`rejectUnauthorized: false`, `NoopHostnameVerifier`, empty `checkServerTrusted`).
+  - `SEC-CORS-001`: Wildcard (`*`) CORS origin configurations.
+  - `SEC-DEBUG-001`: Debug/stacktrace settings enabled in non-dev/production configuration files.
+  - `SEC-CRYPTO-001`: Weak cryptographic algorithms (`MD5`, `SHA-1`, `DES`, `RC4`, `AES/ECB`).
+  - `SEC-XSS-001`: Potentially unsafe HTML rendering (`dangerouslySetInnerHTML`, `innerHTML`, `document.write`, `eval`).
+- **Safety & Limitations:** Sensitive values are masked before returning findings, comments and test/fixture paths are excluded, and common placeholders (`${...}`, `your-api-key`, `changeme`, etc.) are ignored. All findings are heuristic and require human review; unsupported languages (e.g., Python, Go, Ruby) and skipped/unparsed files are reported separately.
+
 ### Importing Issues
 
 Send a JSON payload with `projectId`, `issueId`, `title`, `description`, and optional `url`. Repeated imports update existing rows instead of creating duplicates:

@@ -191,6 +191,32 @@ export interface VulnerabilityAnalysisResult {
   findings: VulnerabilityFinding[];
 }
 
+export interface SecurityFinding {
+  ruleId: string;
+  category: string;
+  severity: string;
+  confidence: string;
+  filePath: string;
+  startLine: number;
+  endLine: number;
+  evidence: string;
+  explanation: string;
+  remediation: string;
+}
+
+export interface SecurityScanResult {
+  status: string;
+  note: string;
+  commitSha: string;
+  scannedFiles: number;
+  totalEligibleFiles: number;
+  totalFindings: number;
+  severityCounts: Record<string, number>;
+  unsupportedFiles: string[];
+  skippedOrFailedFiles: ParseFailureEntry[];
+  findings: SecurityFinding[];
+}
+
 export interface RepositoryInspectResponse {
   repository: string;
   defaultBranch: string;
@@ -205,4 +231,5 @@ export interface RepositoryInspectResponse {
   codeAnalysis?: CodeAnalysisResult | null;
   dependencies?: DependencyAnalysisResult | null;
   vulnerabilities?: VulnerabilityAnalysisResult | null;
+  securityScan?: SecurityScanResult | null;
 }

@@ -10,6 +10,7 @@ import com.planora.bugassistant.dto.DependencyAnalysisResult;
 import com.planora.bugassistant.dto.RepositoryFileEntry;
 import com.planora.bugassistant.dto.RepositoryInspectResponse;
 import com.planora.bugassistant.dto.RepositoryMetric;
+import com.planora.bugassistant.dto.SecurityScanResult;
 import com.planora.bugassistant.dto.VulnerabilityAnalysisResult;
 import com.planora.bugassistant.exception.DraftGenerationException;
 import java.net.SocketTimeoutException;
@@ -67,6 +68,7 @@ public class GitHubRepositoryInspectService {
     private final DeepCodeAnalyzer deepCodeAnalyzer;
     private final DependencyAnalyzer dependencyAnalyzer;
     private final VulnerabilityScannerService vulnerabilityScannerService;
+    private final SecurityCodeScanner securityCodeScanner;
 
     public GitHubRepositoryInspectService(
             RestClient githubRestClient,
@@ -76,7 +78,8 @@ public class GitHubRepositoryInspectService {
             ComplexityScoringService scoringService,
             DeepCodeAnalyzer deepCodeAnalyzer,
             DependencyAnalyzer dependencyAnalyzer,
-            VulnerabilityScannerService vulnerabilityScannerService
+            VulnerabilityScannerService vulnerabilityScannerService,
+            SecurityCodeScanner securityCodeScanner
     ) {
         this.githubRestClient = githubRestClient;
         this.properties = properties;
@@ -86,6 +89,7 @@ public class GitHubRepositoryInspectService {
         this.deepCodeAnalyzer = deepCodeAnalyzer;
         this.dependencyAnalyzer = dependencyAnalyzer;
         this.vulnerabilityScannerService = vulnerabilityScannerService;
+        this.securityCodeScanner = securityCodeScanner;
     }
 
     public RepositoryInspectResponse inspectRepository(String repositoryUrl) {
@@ -193,6 +197,14 @@ public class GitHubRepositoryInspectService {
                 commitSha,
                 dependencies
         );
+        SecurityScanResult securityScan = securityCodeScanner.scan(
+                commitSha,
+                files,
+                fileContents,
+                truncated,
+                contentReadsIncomplete,
+                metricsAnalyzer
+        );
 
         String shortSha = commitSha.length() >= 7 ? commitSha.substring(0, 7) : commitSha;
         return new RepositoryInspectResponse(
@@ -208,7 +220,8 @@ public class GitHubRepositoryInspectService {
                 complexity,
                 codeAnalysis,
                 dependencies,
-                vulnerabilities
+                vulnerabilities,
+                securityScan
         );
     }
 
@@ -226,7 +239,8 @@ public class GitHubRepositoryInspectService {
         for (RepositoryFileEntry file : files) {
             boolean eligibleSourceOrManifest = metricsAnalyzer.isEligibleForContentRead(file.path());
             boolean supportedDependencyManifest = dependencyAnalyzer.isSupportedManifest(file.path());
-            if (!eligibleSourceOrManifest && !supportedDependencyManifest) {
+            boolean supportedSecurityConfig = securityCodeScanner.isSupportedConfigOrEnvFile(file.path());
+            if (!eligibleSourceOrManifest && !supportedDependencyManifest && !supportedSecurityConfig) {
                 continue;
             }
             if (filesRead >= MAX_FILES_TO_READ
