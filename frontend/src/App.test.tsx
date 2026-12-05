@@ -1783,4 +1783,116 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     const sourceRef = await screen.findByLabelText('Security ticket source reference')
     expect(sourceRef.textContent).toContain('GHSA-axios-new')
   })
+
+  it('exports offline sample Markdown and PDF reports with zero API requests', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    window.history.replaceState(null, '', '/analyzer')
+    render(<App isDemoMode={true} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export Report' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Export report' })
+    expect(dialog.textContent).toContain('Sample offline fixture')
+    expect(dialog.textContent).toContain('GHSA-jf85-cpcp-j695')
+
+    const createObjectURL = vi.fn(() => 'blob:mock-report')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL })
+
+    const originalCreateElement = document.createElement.bind(document)
+    let downloadedName = ''
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const el = originalCreateElement(tagName)
+      if (tagName.toLowerCase() === 'a') {
+        const anchor = el as HTMLAnchorElement
+        vi.spyOn(anchor, 'click').mockImplementation(() => {
+          downloadedName = anchor.download
+        })
+      }
+      return el
+    })
+
+    // Export PDF
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Download PDF' }))
+    await waitFor(() => {
+      expect(dialog.textContent).toContain('Downloaded Sinthuha-n-ai-bug-assistant-sample-complete.pdf')
+    })
+    expect(downloadedName).toBe('Sinthuha-n-ai-bug-assistant-sample-complete.pdf')
+
+    // Switch to Security Report + Markdown
+    fireEvent.change(within(dialog).getByLabelText('Report type'), { target: { value: 'SECURITY' } })
+    fireEvent.change(within(dialog).getByLabelText('Export format'), { target: { value: 'MARKDOWN' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Download Markdown' }))
+    await waitFor(() => {
+      expect(dialog.textContent).toContain('Downloaded Sinthuha-n-ai-bug-assistant-sample-security.md')
+    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('handles live report export error, retry, and PDF download', async () => {
+    const livePayload = {
+      repository: 'octocat/report-test',
+      defaultBranch: 'main',
+      commitSha: '1234567890abcdef',
+      shortSha: '1234567',
+      totalFilesReturned: 1,
+      truncated: false,
+      truncationNotice: null,
+      files: [{ path: 'README.md', size: 100 }],
+      metrics: [],
+    }
+
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(livePayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'Report store expired.' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response('%PDF-1.4\n', {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf' },
+        }),
+      )
+
+    const createObjectURL = vi.fn(() => 'blob:live-pdf')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL })
+
+    const originalCreateElement = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const el = originalCreateElement(tagName)
+      if (tagName.toLowerCase() === 'a') {
+        vi.spyOn(el as HTMLAnchorElement, 'click').mockImplementation(() => {})
+      }
+      return el
+    })
+
+    render(<App initialRoute="/" />)
+    fireEvent.change(screen.getByLabelText('GitHub repository URL'), {
+      target: { value: 'https://github.com/octocat/report-test' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    await screen.findByLabelText('Live repository snapshot')
+    fireEvent.click(screen.getByRole('button', { name: 'Export Report' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Export report' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Download PDF' }))
+
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert.textContent).toContain('Report store expired.')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry' }))
+    await waitFor(() => {
+      expect(dialog.textContent).toContain('Downloaded octocat-report-test-1234567-complete.pdf')
+    })
+  })
 })

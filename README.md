@@ -230,6 +230,14 @@ Extends the **Compare** page with a **Security Comparison** tab and `POST /api/r
   - When comparing two different repositories, findings are shown as **Baseline only**, **Target only**, or **Shared** without describing them as newly introduced or resolved.
 - **Score Comparability & Trends:** Risk score deltas (in points) and vulnerable dependency rate deltas (in percentage points) are computed only when scoring versions and scan coverage compatibility match. When 3 or more compatible snapshots are loaded, a **Risk Trend** chart visualizes score progression across commits.
 
+### Professional Security Report Export
+
+Exports validated analysis results without re-running scans or making additional AI calls:
+
+- **Endpoint:** `POST /api/repositories/report/export` generates A4 **PDF** (via Apache PDFBox with page numbers, severity bar chart, and wrapped tables) or **Markdown** reports from the user's authorized analysis and any cached AI explanations.
+- **Report Types:** Supports **Complete Analysis Report**, **Security Report**, **Complexity Report**, and **Comparison Report** (when a comparison baseline is selected) via the **Export Report** dialog on the Analyzer page.
+- **Safety & Offline Demo:** Sensitive values are masked before export, measured/heuristic/AI/sample sections are clearly labelled, and offline demo mode exports sample PDF and Markdown reports locally with zero API requests.
+
 ### Importing Issues
 
 Send a JSON payload with `projectId`, `issueId`, `title`, `description`, and optional `url`. Repeated imports update existing rows instead of creating duplicates:

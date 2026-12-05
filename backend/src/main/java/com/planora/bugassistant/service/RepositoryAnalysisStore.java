@@ -73,6 +73,30 @@ public class RepositoryAnalysisStore {
         explanations.put(cacheKey(userKey, request), withCachedFlag(response, false));
     }
 
+    public List<ExplainSecurityFindingResponse> getAllCachedExplanations(
+            String userKey,
+            String repository,
+            String commitSha
+    ) {
+        if (userKey == null || repository == null || commitSha == null) {
+            return List.of();
+        }
+        String normRepo = normalize(repository);
+        String trimmedSha = commitSha.trim();
+        List<ExplainSecurityFindingResponse> result = new java.util.ArrayList<>();
+        synchronized (explanations) {
+            for (Map.Entry<ExplanationCacheKey, ExplainSecurityFindingResponse> entry : explanations.entrySet()) {
+                ExplanationCacheKey k = entry.getKey();
+                if (userKey.equals(k.userKey())
+                        && normRepo.equals(k.repository())
+                        && trimmedSha.equals(k.commitSha())) {
+                    result.add(entry.getValue());
+                }
+            }
+        }
+        return List.copyOf(result);
+    }
+
     public Optional<VerifiedFindingContext> resolveVerifiedFinding(
             RepositoryInspectResponse analysis,
             ExplainSecurityFindingRequest request

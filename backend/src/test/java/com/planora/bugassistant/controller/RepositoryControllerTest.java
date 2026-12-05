@@ -19,6 +19,7 @@ import com.planora.bugassistant.dto.SecurityFixTicketResponse;
 import com.planora.bugassistant.service.GitHubRepositoryInspectService;
 import com.planora.bugassistant.service.OpenAiSecurityExplanationService;
 import com.planora.bugassistant.service.QuotaService;
+import com.planora.bugassistant.service.ReportExportService;
 import com.planora.bugassistant.service.RepositoryAnalysisStore;
 import com.planora.bugassistant.service.RepositoryAnalysisStore.VerifiedFindingContext;
 import com.planora.bugassistant.service.SecurityComparisonService;
@@ -58,6 +59,9 @@ class RepositoryControllerTest {
 
     @MockitoBean
     private SecurityComparisonService securityComparisonService;
+
+    @MockitoBean
+    private ReportExportService reportExportService;
 
     @MockitoBean
     private QuotaService quotaService;
@@ -263,5 +267,39 @@ class RepositoryControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sameRepository").value(true))
                 .andExpect(jsonPath("$.riskScoreDelta").value(-25));
+    }
+
+    @Test
+    void exportReport_returnsPdfAndRejectsMissingAnalysis() throws Exception {
+        RepositoryInspectResponse snapshot = minimalSnapshot("octocat/Hello-World");
+        when(analysisStore.find("local", "octocat/Hello-World", "abc123456789")).thenReturn(Optional.of(snapshot));
+        when(analysisStore.getAllCachedExplanations("local", "octocat/Hello-World", "abc123456789")).thenReturn(List.of());
+        when(reportExportService.generatePdf(eq(snapshot), eq("COMPLETE"), any(), any()))
+                .thenReturn("%PDF-1.4\n".getBytes());
+
+        mockMvc.perform(post("/api/repositories/report/export")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "repository": "octocat/Hello-World",
+                                  "commitSha": "abc123456789",
+                                  "reportType": "COMPLETE",
+                                  "format": "PDF"
+                                }
+                                """))
+                .andExpect(status().isOk());
+
+        when(analysisStore.find("local", "octocat/Hello-World", "missing")).thenReturn(Optional.empty());
+        mockMvc.perform(post("/api/repositories/report/export")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "repository": "octocat/Hello-World",
+                                  "commitSha": "missing",
+                                  "reportType": "SECURITY",
+                                  "format": "MARKDOWN"
+                                }
+                                """))
+                .andExpect(status().isNotFound());
     }
 }

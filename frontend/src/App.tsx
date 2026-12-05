@@ -5,6 +5,7 @@ import { BugAssistantPage, type BugAssistantProps } from './components/BugAssist
 import { ComparePage, type CompareSlot } from './components/ComparePage'
 import { HomePage } from './components/HomePage'
 import { normalizeRoute, type ToolkitRoute } from './router'
+import type { ReportFormat, ReportType } from './reportExport'
 import { SAMPLE_SECURITY_EXPLANATIONS, SAMPLE_SECURITY_TICKETS } from './sampleAnalysis'
 import { SAMPLE_COMPARISON_SNAPSHOTS, SAMPLE_SECURITY_TREND_SNAPSHOTS } from './sampleComparison'
 import type {
@@ -287,6 +288,74 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
     navigate('/bug-assistant')
   }
 
+  async function handleExportLiveReport(
+    reportType: ReportType,
+    format: ReportFormat,
+  ): Promise<void> {
+    if (!inspectedRepo) {
+      return
+    }
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    }
+    const session =
+      bugAssistantProps.initialAuthSession !== undefined
+        ? bugAssistantProps.initialAuthSession
+        : isHostedMode
+          ? readAuthSessionFromCallbackOrStorage()
+          : null
+    if (session?.token) {
+      headers.Authorization = `Bearer ${session.token}`
+    }
+
+    const baselineSlot = compareSlots.find(
+      (s) => s.status === 'success' && s.data && s.data.commitSha !== inspectedRepo.commitSha,
+    )
+
+    const endpoint = apiBaseUrl
+      ? `${apiBaseUrl.replace(/\/$/, '')}/api/repositories/report/export`
+      : '/api/repositories/report/export'
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        repository: inspectedRepo.repository,
+        commitSha: inspectedRepo.commitSha,
+        reportType,
+        format,
+        comparisonBaselineRepository: baselineSlot?.data?.repository ?? null,
+        comparisonBaselineCommitSha: baselineSlot?.data?.commitSha ?? null,
+      }),
+    })
+
+    if (!response.ok) {
+      let message = `Export failed with status ${response.status}.`
+      try {
+        const errorBody = await response.json()
+        if (typeof errorBody?.message === 'string' && errorBody.message.trim()) {
+          message = errorBody.message
+        }
+      } catch {
+        // Ignore non-JSON error responses.
+      }
+      throw new Error(message)
+    }
+
+    const blob = await response.blob()
+    const safeRepo = inspectedRepo.repository.replace(/\//g, '-')
+    const ext = format === 'PDF' ? 'pdf' : 'md'
+    const filename = `${safeRepo}-${inspectedRepo.shortSha}-${reportType.toLowerCase()}.${ext}`
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }
+
   async function handleAnalyzeRepository() {
     if (isDemoMode || isInspecting || !repoUrl.trim()) {
       return
@@ -508,6 +577,7 @@ export default function App({ initialRoute, ...bugAssistantProps }: AppProps) {
             onAddToCompare={inspectedRepo ? handleUseAnalyzerSnapshot : undefined}
             onExplainFinding={handleExplainSecurityFinding}
             onGenerateTicket={handleGenerateSecurityTicket}
+            onExportLiveReport={handleExportLiveReport}
           />
         )}
         {route === '/compare' && (
