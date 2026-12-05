@@ -1,4 +1,9 @@
-import type { CodeAnalysisResult, DependencyAnalysisResult, VulnerabilityAnalysisResult } from './types'
+import type {
+  CodeAnalysisResult,
+  DependencyAnalysisResult,
+  SecurityScanResult,
+  VulnerabilityAnalysisResult,
+} from './types'
 
 export interface AnalysisEvidenceItem {
   label: string;
@@ -444,6 +449,53 @@ export const SAMPLE_VULNERABILITIES: VulnerabilityAnalysisResult = {
           sourceFiles: ['frontend/package-lock.json'],
         },
       ],
+    },
+  ],
+}
+
+export const SAMPLE_SECURITY_SCAN: SecurityScanResult = {
+  status: 'MEASURED',
+  note: 'Sample static security scan across 12 eligible files; detected 2 potential security issues (heuristic findings require human review).',
+  commitSha: 'sample',
+  scannedFiles: 12,
+  totalEligibleFiles: 12,
+  totalFindings: 2,
+  severityCounts: {
+    CRITICAL: 0,
+    HIGH: 1,
+    MEDIUM: 1,
+    LOW: 0,
+  },
+  unsupportedFiles: [],
+  skippedOrFailedFiles: [],
+  findings: [
+    {
+      ruleId: 'SEC-SQLI-001',
+      category: 'SQL Injection',
+      severity: 'HIGH',
+      confidence: 'MEDIUM',
+      filePath: 'backend/src/main/java/com/planora/bugassistant/repository/SampleLegacyDao.java',
+      startLine: 28,
+      endLine: 28,
+      evidence: 'return "SELECT * FROM issues WHERE project_id = " + projectId;',
+      explanation:
+        'Sample finding: Potential SQL injection via dynamic string concatenation in a SQL query; heuristic finding requiring review.',
+      remediation:
+        'Use parameterized queries / prepared statements (e.g., JdbcTemplate bind parameters) instead of string concatenation.',
+    },
+    {
+      ruleId: 'SEC-XSS-001',
+      category: 'Unsafe HTML Rendering',
+      severity: 'MEDIUM',
+      confidence: 'MEDIUM',
+      filePath: 'frontend/src/components/SamplePreview.tsx',
+      startLine: 14,
+      endLine: 14,
+      evidence: 'previewEl.innerHTML = renderedMarkdown;',
+      explanation:
+        'Sample finding: Potential cross-site scripting (XSS) sink via unescaped HTML injection; heuristic finding requiring review.',
+      remediation:
+        'Render text with React JSX escaping or sanitize HTML with DOMPurify before inserting into the DOM.',
     },
   ],
 }

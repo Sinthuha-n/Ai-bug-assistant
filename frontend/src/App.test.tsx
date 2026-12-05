@@ -1224,4 +1224,99 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     expect(unavailableSection.textContent).toContain('Vulnerability scan unavailable')
     expect(unavailableSection.textContent).toContain('OSV API rate limit exceeded.')
   })
+
+  it('displays sample source code security findings with filters and expandable details in demo mode', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    window.history.replaceState(null, '', '/analyzer')
+    render(<App isDemoMode={true} />)
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const secSection = screen.getByLabelText('Source code security')
+    expect(secSection.textContent).toContain('Sample security scan')
+    expect(secSection.textContent).toContain('SEC-SQLI-001')
+    expect(secSection.textContent).toContain('SEC-XSS-001')
+
+    // Expand details
+    const detailButtons = within(secSection).getAllByRole('button', { name: 'Details' })
+    fireEvent.click(detailButtons[0])
+    expect(secSection.textContent).toContain('Sanitized evidence:')
+    expect(secSection.textContent).toContain('Impact:')
+    expect(secSection.textContent).toContain('Remediation:')
+
+    // Filter by category
+    fireEvent.change(within(secSection).getByLabelText('Filter security findings by category'), {
+      target: { value: 'Unsafe HTML Rendering' },
+    })
+    expect(secSection.textContent).toContain('SEC-XSS-001')
+    expect(secSection.textContent).not.toContain('SEC-SQLI-001')
+
+    // Filter by severity and file
+    fireEvent.change(within(secSection).getByLabelText('Filter security findings by category'), {
+      target: { value: 'ALL' },
+    })
+    fireEvent.change(within(secSection).getByLabelText('Filter security findings by severity'), {
+      target: { value: 'HIGH' },
+    })
+    expect(secSection.textContent).toContain('SEC-SQLI-001')
+    expect(secSection.textContent).not.toContain('SEC-XSS-001')
+  })
+
+  it('renders live source code security findings with GitHub commit line links and unsupported files', async () => {
+    const livePayload = {
+      repository: 'octocat/secure-check',
+      defaultBranch: 'main',
+      commitSha: '1234567890abcdef',
+      shortSha: '1234567',
+      totalFilesReturned: 3,
+      truncated: false,
+      truncationNotice: null,
+      files: [{ path: 'src/api.ts', size: 120 }],
+      metrics: [],
+      securityScan: {
+        status: 'PARTIAL',
+        note: 'Scanned 1 of 1 eligible file(s); detected 1 potential security issue(s).',
+        commitSha: '1234567890abcdef',
+        scannedFiles: 1,
+        totalEligibleFiles: 1,
+        totalFindings: 1,
+        severityCounts: { CRITICAL: 1, HIGH: 0, MEDIUM: 0, LOW: 0 },
+        unsupportedFiles: ['scripts/deploy.py'],
+        skippedOrFailedFiles: [],
+        findings: [
+          {
+            ruleId: 'SEC-SECRET-001',
+            category: 'Hardcoded Secrets',
+            severity: 'CRITICAL',
+            confidence: 'HIGH',
+            filePath: 'src/api.ts',
+            startLine: 12,
+            endLine: 12,
+            evidence: 'const key = "sk-****";',
+            explanation: 'Potential hardcoded API key; requires review.',
+            remediation: 'Load from environment variables.',
+          },
+        ],
+      },
+    }
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify(livePayload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    render(<App initialRoute="/" />)
+    fireEvent.change(screen.getByLabelText('GitHub repository URL'), {
+      target: { value: 'https://github.com/octocat/secure-check' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    const secSection = await screen.findByLabelText('Source code security')
+    expect(secSection.textContent).toContain('Partial scan')
+    expect(secSection.textContent).toContain('Unsupported language files (1 shown):')
+    expect(secSection.textContent).toContain('scripts/deploy.py')
+    const link = within(secSection).getByRole('link', { name: /View on GitHub/i }) as HTMLAnchorElement
+    expect(link.href).toBe('https://github.com/octocat/secure-check/blob/1234567890abcdef/src/api.ts#L12')
+  })
 })

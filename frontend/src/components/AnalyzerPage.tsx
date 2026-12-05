@@ -3,10 +3,12 @@ import {
   SAMPLE_ANALYSIS,
   SAMPLE_CODE_ANALYSIS,
   SAMPLE_DEPENDENCIES,
+  SAMPLE_SECURITY_SCAN,
   SAMPLE_VULNERABILITIES,
 } from '../sampleAnalysis'
 import type { CodeAnalysisResult, MetricStatus, RepositoryInspectResponse } from '../types'
 import { DependenciesSection } from './DependenciesSection'
+import { SourceSecuritySection } from './SourceSecuritySection'
 import { VulnerabilitiesSection } from './VulnerabilitiesSection'
 
 interface AnalyzerPageProps {
@@ -474,6 +476,14 @@ export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, o
           />
         )}
 
+        {inspectedRepo.securityScan && (
+          <SourceSecuritySection
+            scan={inspectedRepo.securityScan}
+            label={`Commit ${inspectedRepo.shortSha}`}
+            repository={inspectedRepo.repository}
+          />
+        )}
+
         <section className="card" aria-label="Repository files">
           <h2 className="section-heading">Files ({inspectedRepo.files.length})</h2>
           {inspectedRepo.files.length > 0 ? (
@@ -640,6 +650,11 @@ export function AnalyzerPage({ inspectedRepo, isLoading = false, onShowSample, o
       <VulnerabilitiesSection
         analysis={SAMPLE_VULNERABILITIES}
         label="Sample vulnerabilities"
+      />
+
+      <SourceSecuritySection
+        scan={SAMPLE_SECURITY_SCAN}
+        label="Sample security scan"
       />
     </div>
   )
