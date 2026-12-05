@@ -120,6 +120,41 @@ export interface CodeAnalysisResult {
   parseFailures: ParseFailureEntry[];
 }
 
+export interface DependencyEvidence {
+  sourceFile: string;
+  declaredVersion: string | null;
+  resolvedVersion: string | null;
+  relation: string;
+  scope: string;
+}
+
+export interface DependencyEntry {
+  name: string;
+  ecosystem: string;
+  declaredVersion: string | null;
+  resolvedVersion: string | null;
+  versionResolved: boolean;
+  relation: string;
+  scope: string;
+  evidence: DependencyEvidence[];
+}
+
+export interface DependencyAnalysisResult {
+  status: string;
+  note: string;
+  totalDependencies: number;
+  directCount: number;
+  transitiveCount: number;
+  runtimeCount: number;
+  devCount: number;
+  unresolvedVersionCount: number;
+  ecosystemCounts: Record<string, number>;
+  manifestFiles: string[];
+  unsupportedFormats: string[];
+  parseFailures: ParseFailureEntry[];
+  dependencies: DependencyEntry[];
+}
+
 export interface RepositoryInspectResponse {
   repository: string;
   defaultBranch: string;
@@ -132,4 +167,5 @@ export interface RepositoryInspectResponse {
   metrics?: RepositoryMetric[];
   complexity?: ComplexityScoreResult | null;
   codeAnalysis?: CodeAnalysisResult | null;
+  dependencies?: DependencyAnalysisResult | null;
 }

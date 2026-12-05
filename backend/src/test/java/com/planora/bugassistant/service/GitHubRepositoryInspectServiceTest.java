@@ -32,6 +32,7 @@ class GitHubRepositoryInspectServiceTest {
     private final RepositoryMetricsAnalyzer metricsAnalyzer = new RepositoryMetricsAnalyzer(objectMapper);
     private final ComplexityScoringService scoringService = new ComplexityScoringService();
     private final DeepCodeAnalyzer deepCodeAnalyzer = new DeepCodeAnalyzer();
+    private final DependencyAnalyzer dependencyAnalyzer = new DependencyAnalyzer(objectMapper);
 
     @Test
     void inspectRepository_measuresKnownCountsAtExactCommitAndExcludesGeneratedPaths() {
@@ -39,7 +40,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
 
         String commitSha = "abc1234567890def";
 
@@ -82,10 +83,26 @@ class GitHubRepositoryInspectServiceTest {
                         MediaType.APPLICATION_JSON
                 ));
 
-        // Eligible files must be read from the exact commitSha, never package-lock.json or test files.
+        // Eligible files must be read from the exact commitSha, never test files or generated paths.
         server.expect(requestTo("https://api.github.com/repos/octocat/Hello-World/contents/frontend/package.json?ref=" + commitSha))
                 .andRespond(withSuccess(
                         "{\"dependencies\":{\"react\":\"^19.0.0\",\"react-dom\":\"^19.0.0\"},\"devDependencies\":{\"vite\":\"^6.0.0\"}}",
+                        MediaType.TEXT_PLAIN
+                ));
+        server.expect(requestTo("https://api.github.com/repos/octocat/Hello-World/contents/frontend/package-lock.json?ref=" + commitSha))
+                .andRespond(withSuccess(
+                        """
+                        {
+                          "lockfileVersion": 3,
+                          "packages": {
+                            "": {"name": "frontend"},
+                            "node_modules/react": {"version": "19.0.0"},
+                            "node_modules/react-dom": {"version": "19.0.0"},
+                            "node_modules/vite": {"version": "6.2.0", "dev": true},
+                            "node_modules/scheduler": {"version": "0.25.0"}
+                          }
+                        }
+                        """,
                         MediaType.TEXT_PLAIN
                 ));
         server.expect(requestTo("https://api.github.com/repos/octocat/Hello-World/contents/frontend/src/App.tsx?ref=" + commitSha))
@@ -153,6 +170,19 @@ class GitHubRepositoryInspectServiceTest {
         assertThat(response.codeAnalysis().topFunctions()).isNotEmpty();
         assertThat(response.codeAnalysis().patterns())
                 .anyMatch(p -> "controller_layer".equals(p.id()) && p.detected());
+
+        assertThat(response.dependencies()).isNotNull();
+        assertThat(response.dependencies().status()).isEqualTo("MEASURED");
+        assertThat(response.dependencies().totalDependencies()).isEqualTo(6); // react, react-dom, vite, scheduler, spring-boot-starter-web, spring-boot-starter-test
+        assertThat(response.dependencies().ecosystemCounts()).containsEntry("npm", 4).containsEntry("Maven", 2);
+        assertThat(response.dependencies().dependencies())
+                .anySatisfy(dep -> {
+                    assertThat(dep.name()).isEqualTo("react");
+                    assertThat(dep.declaredVersion()).isEqualTo("^19.0.0");
+                    assertThat(dep.resolvedVersion()).isEqualTo("19.0.0");
+                    assertThat(dep.relation()).isEqualTo("DIRECT");
+                    assertThat(dep.scope()).isEqualTo("RUNTIME");
+                });
         server.verify();
     }
 
@@ -162,7 +192,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
 
         server.expect(requestTo("https://api.github.com/repos/octocat/partial"))
                 .andRespond(withSuccess("{\"full_name\":\"octocat/partial\",\"default_branch\":\"main\"}", MediaType.APPLICATION_JSON));
@@ -203,7 +233,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
 
         List<String> invalidUrls = List.of(
                 "https://gitlab.com/owner/repo",
@@ -229,7 +259,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
 
         server.expect(requestTo("https://api.github.com/repos/octocat/missing"))
                 .andRespond(withResourceNotFound());
@@ -247,7 +277,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
 
         HttpHeaders rateLimitHeaders = new HttpHeaders();
         rateLimitHeaders.set("X-RateLimit-Remaining", "0");
@@ -267,7 +297,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
 
         server.expect(requestTo("https://api.github.com/repos/octocat/huge"))
                 .andRespond(withSuccess("{\"full_name\":\"octocat/huge\",\"default_branch\":\"main\"}", MediaType.APPLICATION_JSON));
@@ -291,7 +321,7 @@ class GitHubRepositoryInspectServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GitHubProperties properties = new GitHubProperties("", "", List.of(), "https://api.github.com", 15);
         GitHubRepositoryInspectService service =
-                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer);
+                new GitHubRepositoryInspectService(builder.build(), properties, objectMapper, metricsAnalyzer, scoringService, deepCodeAnalyzer, dependencyAnalyzer);
 
         String commitSha = "deadbeef1234567";
 

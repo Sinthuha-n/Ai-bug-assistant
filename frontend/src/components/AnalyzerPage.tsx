@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { SAMPLE_ANALYSIS, SAMPLE_CODE_ANALYSIS } from '../sampleAnalysis'
+import { SAMPLE_ANALYSIS, SAMPLE_CODE_ANALYSIS, SAMPLE_DEPENDENCIES } from '../sampleAnalysis'
 import type { CodeAnalysisResult, MetricStatus, RepositoryInspectResponse } from '../types'
+import { DependenciesSection } from './DependenciesSection'
 
 interface AnalyzerPageProps {
   inspectedRepo?: RepositoryInspectResponse | null
@@ -439,6 +440,13 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
           />
         )}
 
+        {inspectedRepo.dependencies && (
+          <DependenciesSection
+            analysis={inspectedRepo.dependencies}
+            label={`Commit ${inspectedRepo.shortSha}`}
+          />
+        )}
+
         <section className="card" aria-label="Repository files">
           <h2 className="section-heading">Files ({inspectedRepo.files.length})</h2>
           {inspectedRepo.files.length > 0 ? (
@@ -595,6 +603,11 @@ export function AnalyzerPage({ inspectedRepo, onShowSample, onAddToCompare }: An
       <CodeAnalysisSection
         analysis={SAMPLE_CODE_ANALYSIS}
         label="Sample code analysis"
+      />
+
+      <DependenciesSection
+        analysis={SAMPLE_DEPENDENCIES}
+        label="Sample dependencies"
       />
     </div>
   )

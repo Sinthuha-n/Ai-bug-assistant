@@ -968,4 +968,141 @@ describe('Toolkit navigation and Complexity Analyzer', () => {
     expect(await screen.findByRole('heading', { name: 'octocat/Spoon-Knife' })).toBeTruthy()
     expect(screen.getByText('+20 points')).toBeTruthy()
   })
+
+  it('displays sample dependencies with search, ecosystem filter, and dependency type filter in demo mode', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    window.history.replaceState(null, '', '/analyzer')
+    render(<App isDemoMode={true} />)
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const depsSection = screen.getByLabelText('Dependencies')
+    expect(depsSection.textContent).toContain('Sample dependencies')
+    expect(depsSection.textContent).toContain('npm: 4')
+    expect(depsSection.textContent).toContain('Maven: 2')
+    expect(depsSection.textContent).toContain('react')
+    expect(depsSection.textContent).toContain('scheduler')
+    expect(depsSection.textContent).toContain('org.springframework.boot:spring-boot-starter-web')
+    expect(depsSection.textContent).toContain('Unresolved')
+
+    // Filter by ecosystem
+    fireEvent.change(within(depsSection).getByLabelText('Filter by ecosystem'), {
+      target: { value: 'Maven' },
+    })
+    expect(depsSection.textContent).toContain('org.springframework.boot:spring-boot-starter-web')
+    expect(depsSection.textContent).not.toContain('react-dom')
+
+    // Reset ecosystem and filter by dependency type
+    fireEvent.change(within(depsSection).getByLabelText('Filter by ecosystem'), {
+      target: { value: 'ALL' },
+    })
+    fireEvent.change(within(depsSection).getByLabelText('Filter by dependency type'), {
+      target: { value: 'TRANSITIVE' },
+    })
+    expect(depsSection.textContent).toContain('scheduler')
+    expect(depsSection.textContent).not.toContain('react-dom')
+
+    // Reset type filter and search by package/file
+    fireEvent.change(within(depsSection).getByLabelText('Filter by dependency type'), {
+      target: { value: 'ALL' },
+    })
+    fireEvent.change(within(depsSection).getByLabelText('Search dependencies'), {
+      target: { value: 'vitest' },
+    })
+    expect(depsSection.textContent).toContain('vitest')
+    expect(depsSection.textContent).not.toContain('scheduler')
+  })
+
+  it('renders live dependency inventory, unsupported formats, and parse failures from inspect response', async () => {
+    const livePayload = {
+      repository: 'octocat/multi-module',
+      defaultBranch: 'main',
+      commitSha: '1234567890abcdef',
+      shortSha: '1234567',
+      totalFilesReturned: 4,
+      truncated: false,
+      truncationNotice: null,
+      files: [
+        { path: 'package.json', size: 120 },
+        { path: 'yarn.lock', size: 800 },
+      ],
+      metrics: [],
+      dependencies: {
+        status: 'PARTIAL',
+        note: 'Parsed 1 of 2 supported manifest(s), detecting 2 unique package(s).',
+        totalDependencies: 2,
+        directCount: 2,
+        transitiveCount: 0,
+        runtimeCount: 1,
+        devCount: 1,
+        unresolvedVersionCount: 1,
+        ecosystemCounts: { npm: 2 },
+        manifestFiles: ['package.json'],
+        unsupportedFormats: ['yarn.lock'],
+        parseFailures: [{ filePath: 'backend/pom.xml', reason: 'Malformed XML in pom.xml.' }],
+        dependencies: [
+          {
+            name: 'axios',
+            ecosystem: 'npm',
+            declaredVersion: '^1.7.0',
+            resolvedVersion: '1.7.9',
+            versionResolved: true,
+            relation: 'DIRECT',
+            scope: 'RUNTIME',
+            evidence: [
+              {
+                sourceFile: 'package.json',
+                declaredVersion: '^1.7.0',
+                resolvedVersion: '1.7.9',
+                relation: 'DIRECT',
+                scope: 'RUNTIME',
+              },
+            ],
+          },
+          {
+            name: 'eslint',
+            ecosystem: 'npm',
+            declaredVersion: null,
+            resolvedVersion: null,
+            versionResolved: false,
+            relation: 'DIRECT',
+            scope: 'DEV',
+            evidence: [
+              {
+                sourceFile: 'package.json',
+                declaredVersion: null,
+                resolvedVersion: null,
+                relation: 'DIRECT',
+                scope: 'DEV',
+              },
+            ],
+          },
+        ],
+      },
+    }
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify(livePayload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    render(<App initialRoute="/" />)
+
+    fireEvent.change(screen.getByLabelText('GitHub repository URL'), {
+      target: { value: 'https://github.com/octocat/multi-module' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+
+    const depsSection = await screen.findByLabelText('Dependencies')
+    expect(depsSection.textContent).toContain('Partial')
+    expect(depsSection.textContent).toContain('Unsupported manifest formats (1):')
+    expect(depsSection.textContent).toContain('yarn.lock')
+    expect(depsSection.textContent).toContain('Manifest parse issues (1):')
+    expect(depsSection.textContent).toContain('backend/pom.xml')
+    expect(depsSection.textContent).toContain('axios')
+    expect(depsSection.textContent).toContain('1.7.9')
+    expect(depsSection.textContent).toContain('eslint')
+    expect(depsSection.textContent).toContain('Unresolved')
+  })
 })
