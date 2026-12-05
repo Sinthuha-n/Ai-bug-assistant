@@ -220,6 +220,16 @@ Connects the Repository Security Analyzer directly to the AI Bug Assistant:
 - **Endpoint:** `POST /api/repositories/security/ticket` retrieves the verified finding from the user's authorized analysis (`repository` + `commitSha`), enforces hosted authentication and daily AI quotas, and generates a structured, editable fix ticket (`title`, `problemDescription`, `securityImpact`, `recommendedRemediation`, `acceptanceCriteria`, `verificationChecklist`, and `limitationsAndNotes`).
 - **Analyzer → Bug Assistant Workflow:** Clicking **Generate Fix Ticket** on any finding in **Vulnerabilities**, **Source Code Security**, or **Affected Files** populates the Bug Assistant with preserved repository/commit/severity/advisory references. Users can edit all ticket fields before exporting via **Copy Markdown**, **Download .md**, or publishing to GitHub with explicit confirmation (offline demo mode uses prewritten sample tickets with zero API calls).
 
+### Security Comparison & Risk Trends
+
+Extends the **Compare** page with a **Security Comparison** tab and `POST /api/repositories/security/compare` (plus optional `commitSha` support on `POST /api/repositories/inspect`):
+
+- **Same-Repository vs. Cross-Repository:**
+  - When comparing two commits of the same repository, findings are classified as **New**, **Resolved**, **Unchanged**, or **Indeterminate**. Source findings match across moved line numbers and renamed files via `(ruleId, normalizedEvidence)`, and dependency findings match by ecosystem, package, and advisory ID/aliases (attributing newly flagged existing package versions to **Advisory DB update**).
+  - Unscanned or truncated findings are **never** classified as `Resolved`; they are marked `Indeterminate`.
+  - When comparing two different repositories, findings are shown as **Baseline only**, **Target only**, or **Shared** without describing them as newly introduced or resolved.
+- **Score Comparability & Trends:** Risk score deltas (in points) and vulnerable dependency rate deltas (in percentage points) are computed only when scoring versions and scan coverage compatibility match. When 3 or more compatible snapshots are loaded, a **Risk Trend** chart visualizes score progression across commits.
+
 ### Importing Issues
 
 Send a JSON payload with `projectId`, `issueId`, `title`, `description`, and optional `url`. Repeated imports update existing rows instead of creating duplicates:

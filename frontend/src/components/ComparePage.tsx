@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { compareCategoryScore, compareOverallScores } from '../comparison'
 import type { ToolkitRoute } from '../router'
 import type { RepositoryInspectResponse } from '../types'
+import type { GenerateTicketHandler } from '../useFindingExplanation'
 import { isValidGitHubRepoUrl } from './HomePage'
+import { SecurityComparisonTab } from './SecurityComparisonTab'
 
 export interface CompareSlot {
   id: string;
@@ -19,11 +21,13 @@ interface ComparePageProps {
   isDemoMode: boolean;
   hasAnalyzerSnapshot: boolean;
   onSelectBaseline: (id: string) => void;
-  onAddRepositoryUrl: (url: string) => void;
+  onAddRepositoryUrl: (url: string, commitSha?: string) => void;
   onRetrySlot: (id: string) => void;
   onRemoveSlot: (id: string) => void;
   onUseAnalyzerSnapshot: () => void;
   onTrySampleComparison: () => void;
+  onTrySampleSecurityTrend?: () => void;
+  onGenerateTicket?: GenerateTicketHandler;
   onNavigate: (route: ToolkitRoute) => void;
 }
 
@@ -46,9 +50,13 @@ export function ComparePage({
   onRemoveSlot,
   onUseAnalyzerSnapshot,
   onTrySampleComparison,
+  onTrySampleSecurityTrend,
+  onGenerateTicket,
   onNavigate,
 }: ComparePageProps) {
   const [repoUrl, setRepoUrl] = useState('')
+  const [commitShaInput, setCommitShaInput] = useState('')
+  const [activeTab, setActiveTab] = useState<'complexity' | 'security'>('complexity')
 
   const maxReached = slots.length >= 3
   const canAdd = !isDemoMode && !maxReached && isValidGitHubRepoUrl(repoUrl)
@@ -67,8 +75,9 @@ export function ComparePage({
     if (!canAdd) {
       return
     }
-    onAddRepositoryUrl(repoUrl.trim())
+    onAddRepositoryUrl(repoUrl.trim(), commitShaInput.trim() || undefined)
     setRepoUrl('')
+    setCommitShaInput('')
   }
 
   return (
@@ -97,6 +106,20 @@ export function ComparePage({
                 placeholder="https://github.com/owner/repository"
                 value={repoUrl}
                 onChange={(event) => setRepoUrl(event.target.value)}
+                disabled={isDemoMode || maxReached}
+              />
+            </div>
+            <div className="project-field">
+              <label htmlFor="compare-commit-sha" className="label">
+                Commit SHA (optional)
+              </label>
+              <input
+                id="compare-commit-sha"
+                type="text"
+                className="input"
+                placeholder="Default branch HEAD"
+                value={commitShaInput}
+                onChange={(event) => setCommitShaInput(event.target.value)}
                 disabled={isDemoMode || maxReached}
               />
             </div>
@@ -236,6 +259,41 @@ export function ComparePage({
           </section>
 
           {successfulSlots.length > 0 && (
+            <div className="dashboard-tabs" role="tablist" aria-label="Comparison views">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'complexity'}
+                className={`dashboard-tab ${activeTab === 'complexity' ? 'dashboard-tab-active' : ''}`}
+                onClick={() => setActiveTab('complexity')}
+              >
+                Complexity Comparison
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'security'}
+                className={`dashboard-tab ${activeTab === 'security' ? 'dashboard-tab-active' : ''}`}
+                onClick={() => setActiveTab('security')}
+              >
+                Security Comparison
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'security' ? (
+            <SecurityComparisonTab
+              snapshots={successfulSlots.map((s) => s.data)}
+              baselineCommitSha={baselineSlot?.data.commitSha ?? null}
+              onSelectBaselineBySha={(sha) => {
+                const match = successfulSlots.find((s) => s.data.commitSha === sha)
+                if (match) onSelectBaseline(match.id)
+              }}
+              onTrySampleSecurityTrend={onTrySampleSecurityTrend}
+              onGenerateTicket={onGenerateTicket}
+            />
+          ) : (
+          successfulSlots.length > 0 && (
             <section className="card" aria-label="Category comparison">
               <h2 className="section-heading">Side-by-Side Comparison</h2>
               <div className="table-scroll">
@@ -406,6 +464,7 @@ export function ComparePage({
                 </table>
               </div>
             </section>
+          )
           )}
         </>
       )}
