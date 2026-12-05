@@ -23,6 +23,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class SecurityCodeScanner {
 
+    public static final String SCANNER_VERSION = "sec-rules-v1.0.0";
     private static final int MAX_UNSUPPORTED_FILES = 20;
 
     private static final Set<String> CODE_EXTENSIONS = Set.of(".java", ".ts", ".tsx", ".js", ".jsx");

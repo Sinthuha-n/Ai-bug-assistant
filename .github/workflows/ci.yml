@@ -32,8 +32,14 @@ jobs:
       - name: Run frontend tests
         run: npm test
 
+      - name: Build default bundle
+        run: npm run build
+
       - name: Build demo bundle
         run: npm run build:demo
+
+      - name: Build hosted bundle
+        run: npm run build:hosted
 
   backend:
     name: Backend Verify

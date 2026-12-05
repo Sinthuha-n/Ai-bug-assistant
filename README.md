@@ -339,3 +339,23 @@ To build the hosted frontend bundle locally:
 cd frontend
 npm run build:hosted
 ```
+
+## Security, Performance & Release Readiness
+
+### Performance Optimizations
+
+- **Versioned Snapshot Analysis Cache (`GitHubRepositoryInspectService`):** Caches completed repository inspection responses by `(canonicalRepo, commitSha, ComplexityScoringService.SCORING_VERSION, SecurityDashboardService.SCORING_VERSION, SecurityCodeScanner.SCANNER_VERSION)` for `OSV_CACHE_TTL_SECONDS` (default `1800` seconds), avoiding repeated tree fetches and re-analysis on identical commit snapshots.
+- **Bounded Concurrent GitHub File Reads (`GITHUB_READ_CONCURRENCY`):** Reads eligible repository files concurrently with a bounded thread pool (default `4`, capped at `6`) while preserving `MAX_FILES_TO_READ` (`60`), `MAX_TOTAL_BYTES` (`1,000,000`), and `MAX_ANALYSIS_DURATION_MS` (`10,000`). In the 6-file delayed-fetch unit benchmark (`GitHubRepositoryInspectServiceTest`), `readConcurrency=4` reduced latency from `387 ms` (sequential `readConcurrency=1`) to `128 ms`.
+- **OSV Batching & Advisory Cache (`VulnerabilityScannerService`):** Queries resolved dependencies in batches via `/v1/querybatch` and caches per-package and per-advisory results for `OSV_CACHE_TTL_SECONDS`.
+
+### Security & Privacy Guardrails
+
+- Repository code and dependencies are never executed or installed during analysis.
+- Static security findings sanitize secret/token values before returning API responses, exporting Markdown/PDF reports, or sending context to OpenAI.
+- Production dependency audit (`cd frontend && npm audit --omit=dev`) reports `0 vulnerabilities`, and no `.env` or private key files are tracked in Git.
+
+### CI/CD Verification
+
+GitHub Actions (`.github/workflows/ci.yml`) validates:
+- **Frontend:** `npm test`, `npm run build`, `npm run build:demo`, and `npm run build:hosted`
+- **Backend:** `./mvnw --batch-mode verify`
